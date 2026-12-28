@@ -2132,14 +2132,10 @@
       const lvl = Number(document.getElementById("dec-level").value);
       const pri = document.getElementById("dec-primary").value;
       const sec = document.getElementById("dec-secondary").value;
-      state.decoder = {
-        level: lvl,
-        primary: pri,
-        secondary: sec,
-        rawInput: sec ? `${lvl}.${pri}${sec}` : `${lvl}.${pri}`
-      };
+      state.decoder = { system: state.decoder.system, level: lvl, primary: pri, secondary: sec, rawInput: "" };
       saveState();
       renderDecoder();
+      document.getElementById(t.id).focus({ preventScroll: true });
     }
   });
 
