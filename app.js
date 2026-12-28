@@ -9,20 +9,24 @@
   const STORAGE_KEY = "colorimetry_academy_v1";
   const CURRICULUM = window.CURRICULUM_DATA;
   const LAB = window.LAB_DATA;
+  const VIS = window.VISUALS || { figure: () => "", hydrate: () => {}, ids: [], meta: {}, categories: {} };
 
   if (!CURRICULUM || !LAB) {
     console.error("Missing CURRICULUM_DATA or LAB_DATA.");
     return;
   }
 
+  const TERMS = CURRICULUM.terms || [];
+
   /* ==================== DEFAULT STATE ==================== */
   const defaultState = {
     theme: "light",
     activeView: "curriculum",
-    activeModuleId: "mod-1",
+    activeModuleId: CURRICULUM.modules[0].id,
     completedModules: [],
     checkpointAnswers: {}, // { [modId]: { [qIdx]: optionIdx } }
-    activeLabTab: "multizone",
+    activeLabTab: "whatif",
+    whatif: LAB.whatIfDefault,
     anatomyLayer: "cortex",
     phMarker: "natural",
     activeZoneMap: "zone2",
@@ -46,16 +50,23 @@
     selectedLevel: 6,
     selectedWheelId: "orange",
     decoder: {
+      system: "dot",
       level: 9,
       primary: "2",
       secondary: "1",
       rawInput: "9.21"
     },
+    dx: LAB.dxDefault,
+    mix: LAB.mixDefault,
+    practiceDone: [],
+    galleryCategory: "all",
     clinicCategory: "all",
     clinicQuery: "",
     openClinicIds: ["case-orange"],
     examAnswers: {},
     examSubmitted: false,
+    examVersion: CURRICULUM.examVersion || 1,
+    examSeed: 1,
     certificateName: ""
   };
 
@@ -66,18 +77,28 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return structuredCloneSafe(defaultState);
       const parsed = JSON.parse(raw);
-      const validLabTabs = ["multizone", "simulator", "levels", "wheel", "decoder"];
+      const validLabTabs = ["whatif", "diagnosis", "quantity", "multizone", "simulator", "levels", "wheel", "decoder"];
+      const validViews = ["curriculum", "gallery", "lab", "clinic", "exam"];
+      const sameExam = parsed.examVersion === CURRICULUM.examVersion;
+      const moduleIds = CURRICULUM.modules.map((m) => m.id);
       const labTab = validLabTabs.includes(parsed.activeLabTab) ? parsed.activeLabTab : defaultState.activeLabTab;
       return {
         ...structuredCloneSafe(defaultState),
         ...parsed,
         activeLabTab: labTab,
+        activeView: validViews.includes(parsed.activeView) ? parsed.activeView : defaultState.activeView,
+        dx: { ...defaultState.dx, ...(parsed.dx || {}) },
+        mix: { ...defaultState.mix, ...(parsed.mix || {}) },
+        whatif: { ...defaultState.whatif, ...(parsed.whatif || {}) },
+        practiceDone: Array.isArray(parsed.practiceDone) ? parsed.practiceDone : [],
+        examVersion: CURRICULUM.examVersion,
+        examSubmitted: sameExam ? !!parsed.examSubmitted : false,
         sim: { ...defaultState.sim, ...(parsed.sim || {}) },
         multizone: { ...defaultState.multizone, ...(parsed.multizone || {}) },
         decoder: { ...defaultState.decoder, ...(parsed.decoder || {}) },
         checkpointAnswers: parsed.checkpointAnswers || {},
-        examAnswers: parsed.examAnswers || {},
-        completedModules: Array.isArray(parsed.completedModules) ? parsed.completedModules : [],
+        examAnswers: sameExam ? parsed.examAnswers || {} : {}, // أسئلة الاختبار تغيّرت: الإجابات القديمة لا تنطبق
+        completedModules: Array.isArray(parsed.completedModules) ? parsed.completedModules.filter((id) => moduleIds.includes(id)) : [],
         openClinicIds: Array.isArray(parsed.openClinicIds) ? parsed.openClinicIds : ["case-orange"]
       };
     } catch (e) {
@@ -106,6 +127,21 @@
       .replace(/'/g, "&#39;");
   }
 
+  /* ترتيب ثابت لكنه مخلوط للخيارات، حتى لا يُحفظ مكان الإجابة. يعيد الفهارس الأصلية. */
+  function shuffledOrder(n, key) {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    const order = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      h = Math.imul(h ^ (h >>> 15), 2246822507) ^ i;
+      const j = (h >>> 0) % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  }
+
+  const moduleNumber = (id) => (CURRICULUM.modules.find((m) => m.id === id) || {}).number || "";
+
   /* ==================== THEME & NAVIGATION ==================== */
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme === "dark" ? "dark" : "light");
@@ -119,13 +155,17 @@
       v.classList.toggle("active", v.id === `view-${viewName}`);
     });
     document.querySelectorAll(".nav-pill").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.view === viewName);
+      const on = btn.dataset.view === viewName;
+      btn.classList.toggle("active", on);
+      if (on) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
     });
 
     if (viewName === "lab") {
       setActiveLabTab(state.activeLabTab);
     } else if (viewName === "clinic") {
       renderClinic();
+    } else if (viewName === "gallery") {
+      renderGallery();
     } else if (viewName === "exam") {
       renderExam();
     } else {
@@ -149,6 +189,9 @@
       panel.classList.toggle("active", panel.id === `lab-panel-${tabName}`);
     });
 
+    if (tabName === "whatif") renderWhatIf();
+    if (tabName === "diagnosis") renderDiagnosis();
+    if (tabName === "quantity") renderQuantity();
     if (tabName === "multizone") renderMultiZonePlanner();
     if (tabName === "simulator") renderSimulator();
     if (tabName === "levels") renderLevelsExplorer();
@@ -176,8 +219,8 @@
     if (pctEl) pctEl.textContent = `${pct}%`;
     if (descEl) {
       descEl.textContent = completed === total
-        ? `مبارك! أنهيتِ جميع الوحدات العلمية الـ ${total} — انتقلي للاختبار والشهادة.`
-        : `أنهيتِ ${completed} من أصل ${total} وحدات علمية.`;
+        ? `مبارك! أنهيتِ كل الوحدات (${total}). انتقلي للاختبار والشهادة.`
+        : `أنهيتِ ${completed} من أصل ${total} وحدة.`;
     }
     if (ringEl) {
       const circumference = 2 * Math.PI * 36; // 226.19
@@ -212,7 +255,7 @@
     cuticle: {
       title: "الحراشف الخارجية (Cuticle)",
       role: "الدرع الواقي للشعرة — تشكّل نحو 10–15% من كتلتها.",
-      detail: "تتكوّن من خلايا مسطحة متداخلة تشبه قشور السمك أو ألواح السقف. عندما تكون مسطّحة ومغلقة (pH حمضي 4.5–5.5) تعكس الضوء فتلمع الشعرة وتحبس الصبغة. المواد القلوية تفتحها للسماح بدخول الأوكسجين وسحب اللون."
+      detail: "تتكوّن من خلايا مسطحة متداخلة تشبه قشور السمك أو ألواح السقف. عندما تكون مسطّحة ومغلقة (وسط حمضي) تعكس الضوء فتلمع الشعرة وتحبس الصبغة. المواد القلوية تفتحها للسماح بدخول الأوكسجين وسحب اللون."
     },
     cortex: {
       title: "القشرة الوسطى (Cortex)",
@@ -227,7 +270,7 @@
     bonds: {
       title: "روابط ثنائي الكبريتيد (Disulfide Bonds)",
       role: "الأعمدة الهيكلية الأقوى داخل القشرة.",
-      detail: "روابط كبريتية دائمة تمنح الشعرة مرونتها وقوتها. لا تتأثر بالماء العادي، لكن الإفراط في سحب اللون يكسّرها فتصبح الشعرة مطاطية كالعلكة وقابلة للتقطّع. منتجات Bond Builders صُمّمت لإعادة وصل هذه الروابط."
+      detail: "روابط كبريتية دائمة تمنح الشعرة مرونتها وقوتها. لا تتأثر بالماء العادي، لكن الإفراط في سحب اللون يكسّرها فتصبح الشعرة مطاطية كالعلكة وقابلة للتقطّع. منتجات Bond Builders قد تحسّن الملمس، لكنها لا تعيد الروابط كما كانت."
     }
   };
 
@@ -299,9 +342,9 @@
 
   const PH_INFO = {
     natural: {
-      label: "pH 4.5–5.5",
-      title: "الشعر الصحي والفروة",
-      desc: "<strong>الوضع المثالي:</strong> وسط حمضي لطيف يبقي الحراشف منسدلة وملساء تماماً، مما يمنح الشعر لمعاناً طبيعياً ويحبس الرطوبة والصبغة. لهذا نختم دائماً بماسك حمضي بعد الصبغ!"
+      label: "pH 3.7–5.5",
+      title: "ألياف الشعر والفروة",
+      desc: "<strong>الوضع الطبيعي:</strong> ألياف الشعر نحو 3.7 وسطح الفروة نحو 5.5. الوسط الحمضي يقلل الاحتكاك ويبقي الحراشف أملس، لذلك نختم ببلسم أو ماسك حمضي بعد الصبغ."
     },
     water: {
       label: "pH 7.0",
@@ -333,7 +376,7 @@
           <div class="ph-gradient"></div>
           <div class="ph-scale-labels">
             <span>0 حمضي جداً</span>
-            <span>4.5–5.5 الشعر</span>
+            <span>3.7–5.5 الشعر والفروة</span>
             <span>7 متعادل</span>
             <span>10 صبغة دائمة</span>
             <span>14 قلوي جداً</span>
@@ -458,13 +501,14 @@
     const modAnswers = state.checkpointAnswers[mod.id] || {};
 
     const renderSection = (sec) => {
-      let html = `<section class="lesson-section"><h3>${escapeHtml(sec.heading)}</h3>`;
+      let html = `<section class="lesson-section"><h3>${escapeHtml(sec.heading)}</h3>${buildNewTermsHtml(sec.newTerms)}`;
       if (Array.isArray(sec.paragraphs)) {
         html += sec.paragraphs.map((p) => `<p>${p}</p>`).join("");
       }
       if (Array.isArray(sec.bullets)) {
         html += `<ul class="lesson-bullets">${sec.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>`;
       }
+      if (Array.isArray(sec.figures)) html += sec.figures.map((id) => VIS.figure(id)).join("");
       if (sec.table) {
         html += `
           <div class="table-wrap">
@@ -503,7 +547,8 @@
             <div class="quiz-question-card">
               <div class="quiz-question-text">${qi + 1}. ${q.question}</div>
               <div class="quiz-options">
-                ${q.options.map((opt, oi) => {
+                ${shuffledOrder(q.options.length, mod.id + qi).map((oi) => {
+                  const opt = q.options[oi];
                   let cls = "";
                   if (answered) {
                     if (oi === q.correctIndex) cls = "correct";
@@ -540,10 +585,14 @@
         <ul>${mod.objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
       </div>
 
+      ${buildRecallHtml(mod)}
+
       ${mod.interactiveWidget === "hair-anatomy" ? buildAnatomyWidgetHtml() : ""}
       ${mod.interactiveWidget === "zone-mapper" ? buildZoneMapperWidgetHtml() : ""}
 
       ${mod.sections.map(renderSection).join("")}
+
+      ${mod.practice ? buildPracticeHtml(mod) : ""}
 
       ${mod.secondaryWidget === "ph-scale" ? buildPhWidgetHtml() : ""}
 
@@ -567,7 +616,11 @@
         </div>
       </div>
 
+      ${buildLearnedHtml(mod)}
+
       ${checkpointHtml}
+
+      ${buildSourcesHtml(mod)}
 
       <div class="lesson-nav-footer">
         <div>
@@ -583,6 +636,353 @@
         </div>
       </div>
     `;
+    markTerms(container.querySelectorAll(".lesson-section, .objectives-box, .summary-card"));
+  }
+
+  /* ==================== TERMS: تُشرح عند أول ظهور ثم يُذكَّر بها ==================== */
+  const termThumb = (t) => (t.img ? `<img data-gen="${t.img}" alt="">` : `<span class="term-letter" aria-hidden="true">${escapeHtml(t.ar.replace(/^ال/, "").charAt(0))}</span>`);
+
+  function buildNewTermsHtml(list) {
+    if (!list || !list.length) return "";
+    return `
+      <div class="new-terms">
+        <span class="new-terms-title">${list.length === 1 ? "كلمة جديدة" : "كلمات جديدة"}</span>
+        <div class="new-terms-grid">
+          ${list.map((t) => `
+            <div class="term-card">
+              ${termThumb(t)}
+              <div><strong>${escapeHtml(t.ar)}</strong> <small dir="ltr">${escapeHtml(t.en)}</small>
+                <p>${escapeHtml(t.say)}</p><p class="term-ex">${escapeHtml(t.ex)}</p></div>
+            </div>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function buildRecallHtml(mod) {
+    if (!mod.recall || !mod.recall.length) return "";
+    return `
+      <div class="recall-box">
+        <h3>قبل أن نبدأ: هل تتذكرين؟</h3>
+        <p>سنحتاج هذه الكلمات الآن. قولي معناها لنفسك، ثم افتحي للتأكد.</p>
+        <div class="recall-grid">
+          ${mod.recall.map((t) => `<details><summary>${escapeHtml(t.ar)}</summary><p>${escapeHtml(t.say)}</p><p class="term-ex">${escapeHtml(t.ex)}</p></details>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function buildLearnedHtml(mod) {
+    if (!mod.newTerms || !mod.newTerms.length) return "";
+    return `
+      <div class="learned-box">
+        <h3>كلمات صارت معك من هذا الدرس</h3>
+        <div class="learned-chips">${mod.newTerms.map((t) => `<button type="button" class="chip-btn" data-term="${t.id}">${escapeHtml(t.ar)}</button>`).join("")}</div>
+      </div>`;
+  }
+
+  /* يضع خطاً منقّطاً تحت أول ظهور لكل مصطلح في كل قطعة نص، والضغط عليه يذكّر بمعناه */
+  function markTerms(roots) {
+    if (!CURRICULUM.findTerm) return;
+    roots.forEach((root) => {
+      const used = new Set();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (n.parentElement.closest("button, h3, h4, a, code, figure, svg, select, label, summary, th, .new-terms, .term") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+      });
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach((node) => {
+        for (;;) {
+          let hit = null;
+          TERMS.forEach((t) => {
+            if (used.has(t.id)) return;
+            const f = CURRICULUM.findTerm(t, node.data);
+            if (f && (!hit || f.i < hit.i || (f.i === hit.i && f.len > hit.len))) hit = { ...f, t };
+          });
+          if (!hit) break;
+          used.add(hit.t.id);
+          const word = node.splitText(hit.i);
+          const rest = word.splitText(hit.len);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "term";
+          btn.dataset.term = hit.t.id;
+          btn.textContent = word.data;
+          word.replaceWith(btn);
+          node = rest;
+        }
+      });
+    });
+  }
+
+  let termOpener = null;
+  function openTerm(btn) {
+    const t = TERMS.find((x) => x.id === btn.dataset.term), pop = document.getElementById("term-pop");
+    if (!t || !pop) return;
+    const home = CURRICULUM.modules.find((m) => m.id === t.home);
+    pop.innerHTML = `
+      <button type="button" class="term-close" data-term-close aria-label="إغلاق">✕</button>
+      <div class="term-card">${termThumb(t)}<div><strong>${escapeHtml(t.ar)}</strong> <small dir="ltr">${escapeHtml(t.en)}</small>
+        <p>${escapeHtml(t.say)}</p><p class="term-ex">${escapeHtml(t.ex)}</p></div></div>
+      ${state.activeView === "curriculum" && state.activeModuleId === t.home ? "" : `<button type="button" class="text-link-btn" data-term-home="${t.id}">شرحناها في الوحدة ${home.number}: افتحيها</button>`}`;
+    pop.hidden = false;
+    VIS.hydrate(pop);
+    termOpener = btn;
+    // قرب الكلمة على الشاشات الواسعة، وأسفل الشاشة على الجوال (من ملف التنسيق)
+    pop.style.top = pop.style.left = "";
+    if (window.innerWidth >= 780) {
+      const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+      pop.style.left = Math.max(12, Math.min(document.documentElement.clientWidth - w - 12, r.left + r.width / 2 - w / 2)) + "px";
+      pop.style.top = (r.bottom + h + 14 < window.innerHeight ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + "px";
+    }
+    pop.focus({ preventScroll: true });
+  }
+  function closeTerm(refocus) {
+    const pop = document.getElementById("term-pop");
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    if (refocus && termOpener && termOpener.isConnected) termOpener.focus({ preventScroll: true });
+  }
+
+  /* مراجعة سريعة بترتيب الدروس، وليست مكان التعلّم */
+  function buildWordsHtml() {
+    return CURRICULUM.modules.filter((m) => m.newTerms && m.newTerms.length).map((m) => `
+      <section class="words-group">
+        <h3 class="gallery-heading">الوحدة ${m.number}: ${escapeHtml(m.title)}</h3>
+        <div class="new-terms-grid">${m.newTerms.map((t) => `
+          <div class="term-card">${termThumb(t)}<div><strong>${escapeHtml(t.ar)}</strong> <small dir="ltr">${escapeHtml(t.en)}</small><p>${escapeHtml(t.say)}</p><p class="term-ex">${escapeHtml(t.ex)}</p></div></div>`).join("")}</div>
+        <button type="button" class="text-link-btn" data-module-id="${m.id}">افتحي الدرس</button>
+      </section>`).join("");
+  }
+
+  /* ==================== LAB: WHAT HAPPENS IF ==================== */
+  function renderWhatIf() {
+    const panel = document.getElementById("lab-panel-whatif");
+    if (!panel) return;
+    const r = LAB.whatIf(state.whatif), a = r.input;
+    state.whatif = a;
+    const F = LAB.whatIfFields, bleach = a.product === "bleach", devs = LAB.whatIfDevs[a.product];
+    const sel = (key, label, opts) => `
+      <div class="control-group">
+        <label for="wi-${key}">${label}</label>
+        <select id="wi-${key}" class="styled-select" data-wi="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(a[key]) === String(v) ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}</select>
+      </div>`;
+    const levels = LAB.levels.map((l) => [l.level, `${l.level}: ${l.nameAr}`]);
+    const rawLevels = LAB.levels.map((l) => [l.level, `${l.level}: ${l.pigmentName}`]);
+    const tones = Object.entries(LAB.tones).sort((x, y) => x[0].localeCompare(y[0])).map(([k, t]) => [k, `${t.label} \u200E.${k}`]);
+    const mod = CURRICULUM.modules.find((m) => m.id === r.lesson);
+    const icon = { good: "✓", warn: "!", bad: "✕", stop: "✕" }[r.status];
+    const shot = (spec, step, name) => `<figure class="look-card"><div class="fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير: ${step}"><img data-gen="${spec}" alt="${escapeHtml(step + ": " + name)}"></div><figcaption><strong>${step}</strong><span>${escapeHtml(name)}</span></figcaption></figure>`;
+    const list = (items) => `<ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+    panel.innerHTML = `
+      <div class="tool-head">
+        <h3>شو بصير لو؟</h3>
+        <p>اختاري الشعر والمنتج، وخمّني النتيجة قبل أن تنظري. هنا الخطأ مجاني.</p>
+      </div>
+      <div class="wi-presets" role="group" aria-label="تجارب جاهزة">
+        ${LAB.whatIfPresets.map(([t], i) => `<button type="button" class="chip-btn" data-wi-preset="${i}">${t}</button>`).join("")}
+      </div>
+      <div class="sim-grid">
+        <div class="sim-controls">
+          <h4 class="wi-step">1. الشعر</h4>
+          ${sel("hair", F.hair[0], F.hair[1])}
+          ${sel("level", a.hair === "bleached" ? "اللون الظاهر بعد السحب" : "درجة الشعر الآن", a.hair === "bleached" ? rawLevels : levels)}
+          ${a.hair === "dyed" || a.hair === "bleached" || a.hair === "henna" ? sel("natural", "درجة الجذور الطبيعية", a.hair === "bleached" ? levels.filter(([l]) => l <= a.level) : levels) : ""}
+          <div class="wi-two">${sel("porosity", F.porosity[0], F.porosity[1])}${sel("condition", F.condition[0], F.condition[1])}</div>
+          <h4 class="wi-step">2. المنتج</h4>
+          ${sel("product", F.product[0], F.product[1])}
+          ${bleach ? "" : `<div class="wi-two">${sel("dyeLevel", "درجة الصبغة", levels)}${sel("tone", "الانعكاس", tones)}</div>`}
+          <h4 class="wi-step">3. التنفيذ</h4>
+          <div class="wi-two">${devs[0] === 0 ? `<div class="control-group"><span class="wi-label">الأوكسجين</span><p class="wi-none">بلا أوكسجين</p></div>` : sel("dev", "الأوكسجين", devs.map((v) => [v, v + " Vol"]))}${sel("time", F.time[0], F.time[1])}</div>
+        </div>
+        <div aria-live="polite" class="wi-result">
+          <div class="dx-verdict wi-${r.status}">
+            <span class="dx-light" aria-hidden="true">${icon}</span>
+            <div><strong>${escapeHtml(r.title)}</strong><span>${escapeHtml(r.result)}</span></div>
+          </div>
+          <div class="look-row ${r.later ? "" : "is-two"}">
+            ${shot(r.before, "قبل", r.beforeName)}
+            ${shot(r.after, r.status === "stop" ? "الخطر" : "النتيجة", r.status === "stop" ? "تقصف محتمل" : r.result)}
+            ${r.later ? shot(r.later, "بعد نحو شهرين", r.laterText) : ""}
+          </div>
+          ${r.warn.map((w) => `<div class="callout danger"><div>${escapeHtml(w)}</div></div>`).join("")}
+          <div class="wi-explain">
+            <div class="dx-list is-care"><h4>لماذا؟</h4>${list(r.why)}</div>
+            <div class="dx-list wi-fix"><h4>${r.status === "good" ? "حافظي عليها" : "ماذا أفعل؟"}</h4>${list(r.fix)}</div>
+          </div>
+          <div class="wi-actions">
+            ${r.next ? `<button type="button" class="btn btn-primary" data-wi-next>${escapeHtml(r.next.label)}</button>` : ""}
+            ${mod ? `<button type="button" class="btn btn-secondary" data-module-id="${mod.id}">الدرس: ${escapeHtml(mod.title)}</button>` : ""}
+          </div>
+          <p class="tool-note">نموذج تعليمي مبسّط، والألوان تقريبية. الشعر الحقيقي يختلف، واختبار الخصلة هو الحكم.</p>
+        </div>
+      </div>`;
+    markTerms(panel.querySelectorAll(".wi-explain"));
+  }
+
+  /* ==================== PRACTICE PLAN & SOURCES ==================== */
+  function buildPracticeHtml(mod) {
+    const done = mod.practice.filter((p) => state.practiceDone.includes(p.id)).length;
+    return `
+      <div class="widget-card" id="widget-practice">
+        <div class="widget-header">
+          <h4>دفتر التدريب: ${done} من ${mod.practice.length} تمريناً</h4>
+          <span class="widget-hint">علّمي التمرين بعد أن تحققي معيار النجاح. يُحفظ تقدمك على هذا الجهاز.</span>
+        </div>
+        <div class="practice-bar"><span style="width:${Math.round((done / mod.practice.length) * 100)}%"></span></div>
+        <ol class="practice-list">
+          ${mod.practice.map((p) => {
+            const on = state.practiceDone.includes(p.id);
+            return `
+              <li class="${on ? "done" : ""}">
+                <label>
+                  <input type="checkbox" data-practice="${p.id}" ${on ? "checked" : ""}>
+                  <span class="practice-body">
+                    <small>${escapeHtml(p.week)}</small>
+                    <strong>${escapeHtml(p.title)}</strong>
+                    <span>${escapeHtml(p.how)}</span>
+                    <em>معيار النجاح: ${escapeHtml(p.pass)}</em>
+                  </span>
+                </label>
+              </li>`;
+          }).join("")}
+        </ol>
+      </div>`;
+  }
+
+  function buildSourcesHtml(mod) {
+    const list = (mod.sources || []).map((k) => CURRICULUM.sources && CURRICULUM.sources[k]).filter(Boolean);
+    if (!list.length) return "";
+    return `
+      <details class="sources-box">
+        <summary>مصادر هذه الوحدة (${list.length})</summary>
+        <ul>${list.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener noreferrer" dir="auto">${escapeHtml(s.label)}</a><span>${escapeHtml(s.note)}</span></li>`).join("")}</ul>
+      </details>`;
+  }
+
+  /* ==================== GALLERY VIEW ==================== */
+  function renderGallery() {
+    const wrap = document.getElementById("gallery-container");
+    if (!wrap) return;
+    const cats = Object.entries(VIS.categories);
+    const cat = state.galleryCategory;
+    wrap.innerHTML = `
+      <div class="filter-pills gallery-filters" role="group" aria-label="أقسام الدليل المصوّر">
+        ${[["all", "الكل"], ...cats, ["words", "مراجعة الكلمات"]].map(([k, t]) => `<button type="button" class="filter-pill ${k === cat ? "active" : ""}" data-gallery-cat="${k}">${t}</button>`).join("")}
+      </div>
+      ${cat === "words" ? buildWordsHtml() : ""}
+      ${cats.filter(([k]) => cat === "all" || cat === k).map(([k, t]) => `
+        <h3 class="gallery-heading">${t}</h3>
+        <div class="gallery-stack">${VIS.ids.filter((id) => VIS.meta[id].cat === k).map((id) => VIS.figure(id)).join("")}</div>`).join("")}`;
+  }
+
+  /* ==================== LAB: DIAGNOSIS ASSISTANT ==================== */
+  function renderDiagnosis() {
+    const panel = document.getElementById("lab-panel-diagnosis");
+    if (!panel) return;
+    const r = LAB.assessHair(state.dx);
+    const icon = { stop: "✕", wait: "⏸", care: "!", go: "✓" }[r.level];
+    const list = (title, items, cls) => items.length ? `<div class="dx-list ${cls}"><h4>${title}</h4><ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul></div>` : "";
+    panel.innerHTML = `
+      <div class="tool-head">
+        <h3>مساعد التشخيص: هل أبدأ؟</h3>
+        <p>أدخلي ما وجدتِه في الفحص. القرار يتبع أخطر نتيجة، لا المعدّل.</p>
+      </div>
+      <div class="sim-grid">
+        <div class="sim-controls">
+          ${LAB.dxFields.map((f) => `
+            <div class="control-group">
+              <label for="dx-${f.id}">${f.label}</label>
+              <select id="dx-${f.id}" class="styled-select" data-dx="${f.id}">
+                ${f.options.map(([v, t]) => `<option value="${v}" ${state.dx[f.id] === v ? "selected" : ""}>${t}</option>`).join("")}
+              </select>
+            </div>`).join("")}
+        </div>
+        <div aria-live="polite">
+          <div class="dx-verdict dx-${r.level}">
+            <span class="dx-light" aria-hidden="true">${icon}</span>
+            <div><strong>${r.title}</strong><span>${r.subtitle}</span></div>
+          </div>
+          ${list("أسباب التوقف", r.stop, "is-stop")}
+          ${list("أكملي هذا أولاً", r.wait, "is-wait")}
+          ${list("تعديلات مهمة على الخطة", r.care, "is-care")}
+          ${r.plan ? `
+            <div class="metrics-row dx-plan">
+              <div class="metric-box"><span>الطريقة</span><strong>${r.plan.method}</strong></div>
+              <div class="metric-box"><span>الأوكسجين</span><strong>${r.plan.developer}</strong></div>
+              <div class="metric-box"><span>الفحص</span><strong>${r.plan.check}</strong></div>
+              <div class="metric-box"><span>عدد الجلسات</span><strong>${r.plan.sessions}</strong></div>
+            </div>` : ""}
+          ${r.figures.map((id) => VIS.figure(id)).join("")}
+          <p class="tool-note">أداة تعليمية لا تغني عن الفحص المباشر ونشرة المنتج ورأي الطبيب عند وجود حساسية أو مرض في الفروة.</p>
+        </div>
+      </div>`;
+  }
+
+  /* ==================== LAB: QUANTITY & MIXING ==================== */
+  function renderQuantity() {
+    const panel = document.getElementById("lab-panel-quantity");
+    if (!panel) return;
+    const m = state.mix, r = LAB.calculateMix(m);
+    const d = LAB.diluteDeveloper(m.devHigh, m.devLow, m.devTarget, r.dev);
+    const sel = (key, label, opts, off) => `
+      <div class="control-group">
+        <label for="mix-${key}">${label}</label>
+        <select id="mix-${key}" class="styled-select" data-mix="${key}" ${off ? "disabled" : ""}>
+          ${opts.map(([v, t]) => `<option value="${v}" ${String(m[key]) === String(v) ? "selected" : ""}>${t}</option>`).join("")}
+        </select>
+      </div>`;
+    const vols = (a) => a.map((v) => [v, v + " Vol (" + (v * 0.3).toFixed(1).replace(".0", "") + "%)"]);
+    const what = m.service === "bleach" ? "بودرة السحب" : m.service === "toner" ? "خلطة الرنساج" : "الصبغة";
+    panel.innerHTML = `
+      <div class="tool-head">
+        <h3>حاسبة الكميات والخلط</h3>
+        <p>أوزان بداية تقديرية. نشرة المنتج تحدد النسبة، وكثافة الشعر تحدد الزيادة.</p>
+      </div>
+      <div class="sim-grid">
+        <div class="sim-controls">
+          ${sel("service", "نوع العمل", LAB.mixOptions.service)}
+          ${sel("length", "طول الشعر", LAB.mixOptions.length, m.service === "roots")}
+          ${sel("density", "الكثافة", LAB.mixOptions.density)}
+          ${sel("ratio", "نسبة الخلط من النشرة", LAB.mixOptions.ratio)}
+        </div>
+        <div aria-live="polite">
+          <div class="mix-visual" role="img" aria-label="${what} ${r.color} غراماً مع ${r.dev} غراماً من الأوكسجين">
+            <div class="mix-bar">
+              <span class="mix-a" style="flex:${r.color}"><b>${r.color} غ</b>${what}</span>
+              <span class="mix-b" style="flex:${r.dev}"><b>${r.dev} غ</b>أوكسجين</span>
+            </div>
+            <p>المجموع <strong>${r.total} غ</strong>. المدى المعتاد (${what} وحدها): ${r.low}–${r.high} غ.</p>
+          </div>
+          ${r.batches > 1 ? `<div class="callout info"><span class="callout-title">اخلطي على ${r.batches} دفعات</span><div>كل دفعة نحو <strong>${r.perColor} غ</strong> + <strong>${r.perDev} غ</strong> أوكسجين، حتى تبقى الخلطة طازجة حتى آخر خصلة.</div></div>` : ""}
+          ${m.service === "bleach" ? `<div class="callout danger"><span class="callout-title">قبل الخلط</span><div>قفازات، تهوية، ومؤقت. 20 Vol كحد أقصى على الفروة، والوقت الأقصى من نشرة المنتج.</div></div>` : ""}
+          <div class="dilute-box">
+            <h4>عندي أوكسجين بقوتين وأريد قوة بينهما</h4>
+            <div class="dilute-row">
+              ${sel("devHigh", "القوي", vols([20, 30, 40]))}
+              ${sel("devLow", "الخفيف", vols([5, 10]))}
+              ${sel("devTarget", "المطلوب", vols([10, 15, 20, 25]))}
+            </div>
+            <p>${d ? `لتحضير ${r.dev} غ: زِني <strong>${d.high} غ</strong> من القوي و<strong>${d.low} غ</strong> من الخفيف.` : "القوة المطلوبة يجب أن تكون بين القوتين المختارتين."}</p>
+            <small>من الماركة والنوع نفسيهما فقط، وللاستخدام فوراً.</small>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ==================== LIGHTBOX ==================== */
+  let zoomOpener = null;
+  function openZoom(el) {
+    const dlg = document.getElementById("zoom-dialog");
+    const art = el.querySelector("svg, img, .pair");
+    if (!dlg || !dlg.showModal || !art) return;
+    const panel = el.closest(".fig-panel");
+    const fig = el.closest(".fig");
+    const cap = panel ? panel.querySelector("strong") : fig && fig.querySelector("figcaption");
+    const sub = panel && panel.querySelector("span");
+    dlg.querySelector(".zoom-art").replaceChildren(art.cloneNode(true));
+    dlg.querySelector(".zoom-title").textContent = cap ? cap.textContent : "";
+    dlg.querySelector(".zoom-sub").textContent = sub ? sub.textContent : "";
+    zoomOpener = el;
+    dlg.showModal();
   }
 
   /* ==================== LAB 0: MULTI-ZONE COMPLEX CASE PLANNER ==================== */
@@ -736,6 +1136,12 @@
 
     const s = state.sim;
     const result = LAB.calculateFormulation(s);
+    // صورة النتيجة تتبع الانعكاس المختار، لا الدرجة وحدها
+    const firstHex = (g) => (g.match(/#[0-9a-f]{6}/i) || ["#523829"])[0];
+    const natural = LAB.shade(s.currentLevel, "0");
+    const beforeLook = LAB.solidLook(natural);
+    const midLook = LAB.solidLook(firstHex(result.midSwatch));
+    const afterLook = LAB.solidLook(result.status === "stop" ? natural : LAB.shade(s.targetLevel, LAB.toneOf(result.exampleCode)));
     const statusClass = result.status === "stop" ? "danger" : result.status === "warning" ? "gold" : result.status === "bleach" ? "info" : "success";
 
     panel.innerHTML = `
@@ -789,19 +1195,19 @@
 
           <div class="swatch-stage-row">
             <div class="stage-card">
-              <div class="hair-swatch" style="background:${result.beforeSwatch};"></div>
+              <img class="stage-look" data-gen="${beforeLook}" alt="">
               <span class="stage-label">قبل</span>
               <span class="stage-name">${escapeHtml(result.beforeLabel)}</span>
             </div>
             <div class="stage-arrow" aria-hidden="true">←</div>
             <div class="stage-card">
-              <div class="hair-swatch" style="background:${result.midSwatch};"></div>
-              <span class="stage-label">المرحلة الوسيطة / الأندرتون</span>
+              <img class="stage-look" data-gen="${midLook}" alt="">
+              <span class="stage-label">في الوسط</span>
               <span class="stage-name">${escapeHtml(result.midLabel)}</span>
             </div>
             <div class="stage-arrow" aria-hidden="true">←</div>
             <div class="stage-card">
-              <div class="hair-swatch" style="background:${result.afterSwatch};"></div>
+              <img class="stage-look" data-gen="${afterLook}" alt="">
               <span class="stage-label">النتيجة المستهدفة</span>
               <span class="stage-name">${escapeHtml(result.afterLabel)}</span>
             </div>
@@ -1032,113 +1438,108 @@
 
   /* ==================== LAB 4: DYE NUMBER DECODER ==================== */
   function parseDyeCode(raw) {
-    const cleaned = String(raw || "").trim().replace(/[\/,]/g, ".");
-    const m = cleaned.match(/^(10|[1-9])(?:\.(\d)(\d)?)?$/);
-    if (!m) return null;
-    const level = Number(m[1]);
-    const primary = m[2] !== undefined ? m[2] : "0";
-    const secondary = m[3] !== undefined ? m[3] : "";
-    if (!LAB.dyeReflects.some((r) => r.code === primary)) return null;
-    if (secondary && !LAB.dyeReflects.some((r) => r.code === secondary)) return null;
-    return { level, primary, secondary, formatted: secondary ? `${level}.${primary}${secondary}` : `${level}.${primary}` };
+    return LAB.readCode(raw);
   }
 
   function renderDecoder() {
     const panel = document.getElementById("lab-panel-decoder");
     if (!panel) return;
 
-    const d = state.decoder;
+    let d = state.decoder;
+    if (!LAB.codeSystems[d.system]) d = state.decoder = { ...d, system: "dot" };
+    const sys = LAB.codeSystems[d.system], tones = sys.tones;
     const lv = LAB.levels.find((l) => l.level === Number(d.level)) || LAB.levels[8];
-    const pri = LAB.dyeReflects.find((r) => r.code === String(d.primary)) || LAB.dyeReflects[0];
-    const sec = d.secondary ? LAB.dyeReflects.find((r) => r.code === String(d.secondary)) : null;
-    const codeStr = sec ? `${lv.level}.${pri.code}${sec.code}` : `${lv.level}.${pri.code}`;
-    const isDouble = sec && sec.code === pri.code;
-    const presets = ["7.1", "9.21", "8.34", "6.0", "10.12", "5.3", "7.11"];
+    const priKey = tones[d.primary] ? String(d.primary) : Object.keys(tones)[0];
+    const secKey = d.secondary && tones[d.secondary] ? String(d.secondary) : "";
+    const pri = tones[priKey], sec = secKey ? tones[secKey] : null;
+    const codeStr = `${lv.level}${sys.sign}${priKey}${secKey}`;
+    const isDouble = secKey && secKey === priKey;
+    const shade = LAB.codeShade({ system: d.system, level: lv.level, primary: priKey, secondary: secKey });
+    const presets = ["7.1", "9.21", "8.34", "6.0", "7/1", "9/6", "7-2", "7A", "5NN", "9V"];
+    const keys = Object.keys(tones);
 
     panel.innerHTML = `
+      <div class="tool-head">
+        <h3>قارئ رموز الصبغات: أرقام وحروف</h3>
+        <p>اكتبي الرمز كما هو على العلبة. الأداة تعرف النظام من النقطة أو الشرطة أو الحرف.</p>
+      </div>
       <div class="decoder-top">
-        <div style="background:var(--bg-surface-soft);border:1px solid var(--border-subtle);border-radius:var(--radius-md);padding:1.2rem;">
-          <h3 style="font-family:var(--font-display);font-size:1.25rem;margin-bottom:0.55rem;">اكتبي أي رقم صبغة أو اختاري مثالاً</h3>
-          <div style="display:flex;gap:0.5rem;">
-            <input type="text" id="decoder-text-input" class="styled-input" style="direction:ltr;text-align:center;font-weight:800;font-size:1.05rem;"
-              value="${escapeHtml(d.rawInput || codeStr)}" placeholder="مثال: 9.21 أو 7/1" />
-            <button type="button" class="btn btn-primary btn-sm" id="decoder-parse-btn">فكّكي</button>
+        <div class="decoder-box">
+          <label for="decoder-text-input"><strong>الرمز على العلبة</strong></label>
+          <div class="decoder-entry">
+            <input type="text" id="decoder-text-input" class="styled-input" dir="ltr" autocomplete="off"
+              value="${escapeHtml(d.rawInput || codeStr)}" placeholder="9.21  7/1  7-2  7A" />
+            <button type="button" class="btn btn-primary btn-sm" id="decoder-parse-btn">اقرئي</button>
           </div>
-          <div id="decoder-error" style="color:var(--danger);font-size:0.8rem;margin-top:0.35rem;"></div>
-          <div class="preset-chips">
+          <div id="decoder-error" class="decoder-error" role="alert"></div>
+          <div class="preset-chips" dir="ltr">
             ${presets.map((p) => `<button type="button" class="chip-btn ${codeStr === p ? "active" : ""}" data-decoder-preset="${p}">${p}</button>`).join("")}
           </div>
         </div>
 
-        <div style="background:var(--bg-surface-soft);border:1px solid var(--border-subtle);border-radius:var(--radius-md);padding:1.2rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.7rem;">
+        <div class="decoder-box">
           <div class="control-group">
-            <label for="dec-level">الدرجة (1–10)</label>
-            <select id="dec-level" class="styled-select">
-              ${LAB.levels.map((l) => `<option value="${l.level}" ${l.level === lv.level ? "selected" : ""}>${l.level} — ${escapeHtml(l.nameAr)}</option>`).join("")}
+            <label for="dec-system">نظام الكتابة</label>
+            <select id="dec-system" class="styled-select">
+              ${Object.entries(LAB.codeSystems).map(([k, v]) => `<option value="${k}" ${k === d.system ? "selected" : ""}>${escapeHtml(v.label)}</option>`).join("")}
             </select>
           </div>
-          <div class="control-group">
-            <label for="dec-primary">أساسي (70%)</label>
-            <select id="dec-primary" class="styled-select">
-              ${LAB.dyeReflects.map((r) => `<option value="${r.code}" ${r.code === pri.code ? "selected" : ""}>.${r.code} ${escapeHtml(r.nameAr)}</option>`).join("")}
-            </select>
-          </div>
-          <div class="control-group">
-            <label for="dec-secondary">ثانوي (30%)</label>
-            <select id="dec-secondary" class="styled-select">
-              <option value="" ${!sec ? "selected" : ""}>لا يوجد</option>
-              ${LAB.dyeReflects.map((r) => `<option value="${r.code}" ${sec && r.code === sec.code ? "selected" : ""}>.${r.code} ${escapeHtml(r.nameAr)}</option>`).join("")}
-            </select>
+          <div class="decoder-selects">
+            <div class="control-group">
+              <label for="dec-level">الدرجة</label>
+              <select id="dec-level" class="styled-select">
+                ${LAB.levels.map((l) => `<option value="${l.level}" ${l.level === lv.level ? "selected" : ""}>${l.level}: ${escapeHtml(l.nameAr)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="dec-primary">الانعكاس الأول</label>
+              <select id="dec-primary" class="styled-select">
+                ${keys.map((k) => `<option value="${k}" ${k === priKey ? "selected" : ""}>${k}: ${escapeHtml(tones[k].name)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="dec-secondary">الانعكاس الثاني</label>
+              <select id="dec-secondary" class="styled-select">
+                <option value="" ${!sec ? "selected" : ""}>لا يوجد</option>
+                ${keys.map((k) => `<option value="${k}" ${k === secKey ? "selected" : ""}>${k}: ${escapeHtml(tones[k].name)}</option>`).join("")}
+              </select>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="decoder-display">
-        <div style="text-align:center;">
-          <div class="hair-swatch" style="height:132px;background:${lv.hairGradient};position:relative;">
-            <div style="position:absolute;inset:0;background:${pri.hex};opacity:0.28;mix-blend-mode:soft-light;"></div>
-            ${sec ? `<div style="position:absolute;inset:0;background:${sec.hex};opacity:0.18;mix-blend-mode:soft-light;"></div>` : ""}
-          </div>
-          <span style="display:block;font-size:0.78rem;color:var(--text-muted);margin-top:0.45rem;">محاكاة تقريبية للطابع اللوني</span>
-        </div>
-
-        <div>
+        <figure class="look-card">
+          <img data-gen="${LAB.solidLook(shade)}" alt="لون تقريبي للرمز ${codeStr}">
+          <figcaption>لون تقريبي. كتالوج الماركة هو المرجع.</figcaption>
+        </figure>
+        <div aria-live="polite">
           <div class="code-anatomy">
             <span class="code-part lvl">${lv.level}</span>
-            <span>.</span>
-            <span class="code-part pri">${pri.code}</span>
-            ${sec ? `<span class="code-part sec">${sec.code}</span>` : ""}
+            ${sys.sign ? `<span>${sys.sign}</span>` : ""}
+            <span class="code-part pri">${priKey}</span>
+            ${sec ? `<span class="code-part sec">${secKey}</span>` : ""}
           </div>
-          <p style="text-align:center;color:var(--text-secondary);font-size:0.95rem;margin-bottom:0.8rem;">
-            <strong>${escapeHtml(lv.nameAr)}</strong> بلمسة أساسية <strong>${escapeHtml(pri.nameAr)}</strong>
-            ${isDouble ? " <strong>(مضاعفة التركيز — Double!)</strong>" : sec ? ` ولمسة ثانوية <strong>${escapeHtml(sec.nameAr)}</strong>` : ""}
-          </p>
-
+          <p class="decoder-read"><strong>${escapeHtml(lv.nameAr)}</strong>، ${isDouble ? `<strong>${escapeHtml(pri.name)}</strong> مكثّف` : `لونه الأقوى <strong>${escapeHtml(pri.name)}</strong>${sec ? ` مع لمسة <strong>${escapeHtml(sec.name)}</strong>` : ""}`}.</p>
           <div class="ratio-grid">
-            <div class="metric-box">
-              <span>الدرجة الأساسية (Level)</span>
-              <strong>${lv.level} — ${escapeHtml(lv.nameAr)}</strong>
-            </div>
-            <div class="metric-box">
-              <span>الانعكاس الأساسي (${sec ? "70%" : "100%"})</span>
-              <strong style="color:var(--gold-deep);">.${pri.code} ${escapeHtml(pri.nameAr)} (${escapeHtml(pri.temp)})</strong>
-            </div>
-            <div class="metric-box">
-              <span>الانعكاس الثانوي (${sec ? "30%" : "0%"})</span>
-              <strong style="color:var(--plum);">${sec ? `.${sec.code} ${escapeHtml(sec.nameAr)}` : "— غير موجود"}</strong>
-            </div>
+            <div class="metric-box"><span>الدرجة</span><strong>${lv.level}: ${escapeHtml(lv.nameAr)}</strong></div>
+            <div class="metric-box"><span>الانعكاس الأول (${escapeHtml(pri.temp)})</span><strong>${escapeHtml(pri.name)}</strong></div>
+            <div class="metric-box"><span>الانعكاس الثاني</span><strong>${sec ? escapeHtml(sec.name) : "لا يوجد"}</strong></div>
           </div>
-
-          <div class="callout gold" style="margin-top:1rem;">
-            <span class="callout-title">ماذا يفعل هذا التركيب عملياً؟</span>
-            <div>${escapeHtml(pri.role)} ${sec && !isDouble ? `<br><strong>اللمسة الثانوية:</strong> ${escapeHtml(sec.role)}` : ""}</div>
+          <div class="callout gold">
+            <span class="callout-title">ماذا يفعل؟</span>
+            <div>${escapeHtml(pri.role)}${sec && !isDouble ? `<br><strong>واللمسة الثانية:</strong> ${escapeHtml(sec.role)}` : ""}</div>
           </div>
         </div>
       </div>
 
-      <p style="font-size:0.8rem;color:var(--text-muted);margin:0.9rem 0 0;">
-        * ملاحظة علمية: هذا المفكك يعتمد النظام الأوروبي العالمي القياسي (مثل L'Oréal وAlfaparf). بعض الماركات مثل Wella Koleston قد تستخدم أرقاماً مختلفة قليلاً (مثلاً /8 للؤلؤي الأزرق و/6 للبنفسجي).
-      </p>
+      <h4 class="brand-compare-title">انتبهي: الرقم ${/\d/.test(priKey) ? `«${priKey}»` : "نفسه"} يتغير معناه بين الماركات</h4>
+      <div class="table-wrap">
+        <table class="sci-table">
+          <thead><tr><th>الرقم</th><th>نقطة</th><th>Wella</th><th>Schwarzkopf Igora</th></tr></thead>
+          <tbody>${"0123456789".split("").map((k) => `<tr class="${k === priKey ? "is-current" : ""}"><td><strong>${k}</strong></td>${["dot", "slash", "dash"].map((y) => `<td>${LAB.codeSystems[y].tones[k] ? escapeHtml(LAB.codeSystems[y].tones[k].name) : "حسب الماركة"}</td>`).join("")}</tr>`).join("")}</tbody>
+        </table>
+      </div>
     `;
   }
 
@@ -1188,6 +1589,7 @@
               <h4>خطوات الإنقاذ الصحيحة</h4>
               <ol>${c.solutionSteps.map((st) => `<li>${st}</li>`).join("")}</ol>
             </div>
+            ${isOpen && c.figure ? VIS.figure(c.figure) : ""}
             <div class="clinic-block avoid">
               <h4>⚠ ما يجب تجنّبه تماماً</h4>
               <p style="margin:0;color:var(--danger);font-weight:500;">${escapeHtml(c.avoid)}</p>
@@ -1195,6 +1597,7 @@
           </div>
         </article>`;
     }).join("");
+    markTerms(grid.querySelectorAll(".clinic-card.open .clinic-card-body"));
   }
 
   /* ==================== EXAM & CERTIFICATE ==================== */
@@ -1236,11 +1639,11 @@
               <span>${score} من ${total}</span>
             </div>
             <h3 style="font-family:var(--font-display);font-size:1.7rem;margin-bottom:0.4rem;">
-              ${passed ? "ألف مبارك! اجتزتِ اختبار علم ألوان الشعر بامتياز ✦" : "اقتربتِ جداً! راجعي الشروحات وحاولي مرة أخرى"}
+              ${passed ? "ألف مبارك! اجتزتِ اختبار علم ألوان الشعر ✦" : "تحتاجين مراجعة بسيطة، ثم حاولي مرة أخرى"}
             </h3>
             <p style="color:var(--text-secondary);max-width:56ch;margin:0 auto 1.1rem;">
               ${passed
-                ? "لقد أثبتِّ إتقانكِ للأساسيات العلمية، قراءة الدرجات والأندرتون، التعديل، كيمياء الأوكسجين وسحب اللون الآمن."
+                ? "أساسك النظري قوي: الفحص، الدرجات، التعديل، والسلامة. الخطوة التالية هي دفتر التدريب العملي في الوحدة الأخيرة."
                 : "راجعي الأسئلة المعلّمة باللون الأحمر أدناه ثم أعيدي المحاولة لتحصلي على الشهادة."}
             </p>
             <div style="display:flex;justify-content:center;gap:0.7rem;flex-wrap:wrap;">
@@ -1262,13 +1665,14 @@
                 <p class="cert-body">تشهد هذه الوثيقة التقديرية بأنّ المتعلّمة المتألّقة</p>
                 <div class="cert-name" id="cert-name-preview">${escapeHtml(displayName)}</div>
                 <p class="cert-body">
-                  قد أتمّت بنجاح المنهج العلمي المتكامل المكوّن من <strong>10 وحدات في 3 مراحل</strong>: <strong>الأساسيات العلمية، التطبيق العملي لسحب اللون والصبغ، واحتراف تصحيح الحالات المعقّدة ومتعددة المناطق (Hair Zone Mapping &amp; Color Correction)</strong>، وحقّقت في الاختبار النهائي نتيجة <strong>${scorePct}%</strong>.
+                  قد أتمّت بنجاح المنهج العلمي المتكامل المكوّن من <strong>${CURRICULUM.modules.length} وحدة في 3 مراحل</strong>: <strong>الأساسيات العلمية والفحص، التطبيق العملي لسحب اللون والصبغ، وتصحيح الحالات المعقّدة ومتعددة المناطق (Hair Zone Mapping &amp; Color Correction)</strong>، وحقّقت في الاختبار النهائي نتيجة <strong>${scorePct}%</strong>.
                 </p>
                 <div class="cert-meta">
                   <div><span>تاريخ الإصدار</span><strong>${escapeHtml(todayStr)}</strong></div>
-                  <div><span>التقدير</span><strong>${scorePct >= 95 ? "امتياز مع مرتبة الشرف" : "امتياز علمي"}</strong></div>
-                  <div><span>اعتماد الأكاديمية</span><strong>منهج علم الألوان التفاعلي</strong></div>
+                  <div><span>التقدير</span><strong>${scorePct >= 95 ? "امتياز" : scorePct >= 88 ? "جيد جداً" : "ناجحة"}</strong></div>
+                  <div><span>نوع الشهادة</span><strong>إتمام تعلّم ذاتي</strong></div>
                 </div>
+                <p class="cert-note">هذه الوثيقة تثبت إتمام منهج نظري ذاتي، وليست رخصة لمزاولة المهنة.</p>
               </div>
             </div>` : ""}
         ` : ""}
@@ -1282,7 +1686,8 @@
               <div class="quiz-question-card">
                 <div class="quiz-question-text">${qi + 1}. ${q.question}</div>
                 <div class="quiz-options">
-                  ${q.options.map((opt, oi) => {
+                  ${shuffledOrder(q.options.length, "exam" + state.examSeed + "-" + qi).map((oi) => {
+                    const opt = q.options[oi];
                     let cls = "";
                     if (showFeedback) {
                       if (oi === q.correctIndex) cls = "correct";
@@ -1295,7 +1700,7 @@
                 </div>
                 ${showFeedback ? `
                   <div class="quiz-explanation ${isCorrect ? "ok" : "err"}">
-                    <strong>${isCorrect ? "صحيح!" : "تحتاج مراجعة (الوحدة " + q.moduleRef + "):"}</strong>
+                    <strong>${isCorrect ? "صحيح!" : "تحتاج مراجعة (الوحدة " + moduleNumber(q.moduleRef) + "):"}</strong>
                     ${q.explanation}
                   </div>` : ""}
               </div>`;
@@ -1315,6 +1720,50 @@
   /* ==================== GLOBAL EVENT DELEGATION ==================== */
   document.addEventListener("click", (e) => {
     const t = e.target;
+
+    // Terms
+    const termBtn = t.closest("[data-term]");
+    if (termBtn) { openTerm(termBtn); return; }
+    const termHome = t.closest("[data-term-home]");
+    if (termHome) {
+      const term = TERMS.find((x) => x.id === termHome.dataset.termHome);
+      closeTerm(false);
+      state.activeModuleId = term.home;
+      setActiveView("curriculum", false);
+      const secs = document.querySelectorAll("#lesson-container .lesson-section");
+      if (secs[term.sec]) secs[term.sec].scrollIntoView({ block: "start", behavior: "instant" });
+      return;
+    }
+    if (t.closest("[data-term-close]")) { closeTerm(true); return; }
+    if (!t.closest("#term-pop")) closeTerm(false);
+
+    // What-if lab
+    const wiPreset = t.closest("[data-wi-preset]");
+    if (wiPreset || t.closest("[data-wi-next]")) {
+      const set = wiPreset ? { ...LAB.whatIfDefault, ...LAB.whatIfPresets[wiPreset.dataset.wiPreset][1] } : { ...state.whatif, ...LAB.whatIf(state.whatif).next.set };
+      state.whatif = set;
+      saveState();
+      renderWhatIf();
+      document.querySelector("#lab-panel-whatif .wi-result").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+
+    // Lightbox
+    const zoomEl = t.closest("[data-zoom]");
+    if (zoomEl) { openZoom(zoomEl); return; }
+    if (t.id === "zoom-dialog" || t.closest("#zoom-close")) {
+      document.getElementById("zoom-dialog").close();
+      return;
+    }
+
+    // Gallery categories
+    const galBtn = t.closest("[data-gallery-cat]");
+    if (galBtn) {
+      state.galleryCategory = galBtn.dataset.galleryCat;
+      saveState();
+      renderGallery();
+      return;
+    }
 
     // Header navigation
     const navBtn = t.closest(".nav-pill[data-view]");
@@ -1338,12 +1787,16 @@
 
     // Hero buttons
     if (t.closest("#hero-start-btn")) {
-      state.activeModuleId = "mod-1";
+      state.activeModuleId = CURRICULUM.modules[0].id;
       saveState();
       renderSidebar();
       renderLesson();
       const reader = document.getElementById("lesson-container");
       if (reader) reader.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (t.closest("#hero-gallery-btn")) {
+      setActiveView("gallery");
       return;
     }
     if (t.closest("#hero-lab-btn")) {
@@ -1500,7 +1953,7 @@
     if (presetChip) {
       const parsed = parseDyeCode(presetChip.dataset.decoderPreset);
       if (parsed) {
-        state.decoder = { level: parsed.level, primary: parsed.primary, secondary: parsed.secondary, rawInput: parsed.formatted };
+        state.decoder = { ...parsed, rawInput: parsed.formatted };
         saveState();
         renderDecoder();
       }
@@ -1511,10 +1964,10 @@
       const errEl = document.getElementById("decoder-error");
       const parsed = parseDyeCode(input ? input.value : "");
       if (!parsed) {
-        if (errEl) errEl.textContent = "صيغة غير معروفة — أدخلي رقماً مثل 7.1 أو 9.21 أو 6.0 (الدرجة 1–10 والانعكاسات 0–7).";
+        if (errEl) errEl.textContent = "لم أعرف هذا الرمز. اكتبيه مثل 9.21 أو 7/1 أو 7-2 أو 7A، والدرجة من 1 إلى 10.";
         return;
       }
-      state.decoder = { level: parsed.level, primary: parsed.primary, secondary: parsed.secondary, rawInput: parsed.formatted };
+      state.decoder = { ...parsed, rawInput: parsed.formatted };
       saveState();
       renderDecoder();
       return;
@@ -1561,6 +2014,7 @@
     if (t.closest("#exam-retry-btn")) {
       state.examAnswers = {};
       state.examSubmitted = false;
+      state.examSeed = (state.examSeed || 1) + 1;
       saveState();
       renderExam();
       return;
@@ -1615,7 +2069,35 @@
 
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.id === "sim-hair-state") {
+    if (t.dataset.practice) {
+      const id = t.dataset.practice;
+      state.practiceDone = t.checked ? [...state.practiceDone.filter((x) => x !== id), id] : state.practiceDone.filter((x) => x !== id);
+      saveState();
+      renderLesson();
+      const again = document.querySelector(`[data-practice="${id}"]`);
+      if (again) again.focus({ preventScroll: true });
+    } else if (t.dataset.dx) {
+      state.dx[t.dataset.dx] = t.value;
+      saveState();
+      renderDiagnosis();
+      document.getElementById(t.id).focus({ preventScroll: true });
+    } else if (t.dataset.wi) {
+      const k = t.dataset.wi;
+      state.whatif[k] = ["level", "natural", "dyeLevel", "dev"].includes(k) ? Number(t.value) : t.value;
+      renderWhatIf();
+      saveState();
+      document.getElementById(t.id).focus({ preventScroll: true });
+    } else if (t.id === "dec-system") {
+      state.decoder = { system: t.value, level: state.decoder.level, primary: Object.keys(LAB.codeSystems[t.value].tones)[1], secondary: "", rawInput: "" };
+      saveState();
+      renderDecoder();
+      document.getElementById("dec-system").focus({ preventScroll: true });
+    } else if (t.dataset.mix) {
+      state.mix[t.dataset.mix] = t.dataset.mix.startsWith("dev") ? Number(t.value) : t.value;
+      saveState();
+      renderQuantity();
+      document.getElementById(t.id).focus({ preventScroll: true });
+    } else if (t.id === "sim-hair-state") {
       state.sim.hairState = t.value;
       saveState();
       renderSimulator();
@@ -1661,7 +2143,37 @@
     }
   });
 
+  // الأشكال القابلة للتكبير تعمل بلوحة المفاتيح أيضاً
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeTerm(true);
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-zoom]")) {
+      e.preventDefault();
+      openZoom(e.target);
+    }
+  });
+  const zoomDialog = document.getElementById("zoom-dialog");
+  if (zoomDialog) zoomDialog.addEventListener("close", () => { if (zoomOpener) zoomOpener.focus({ preventScroll: true }); });
+
   /* ==================== BOOTSTRAP ==================== */
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const n = { modules: CURRICULUM.modules.length, figures: VIS.ids.length, tools: document.querySelectorAll(".subtab-btn").length, cases: CURRICULUM.clinicCases.length, questions: CURRICULUM.finalExam.length }[el.dataset.count];
+    if (n) el.textContent = n;
+  });
+  // رموز الانعكاس مثل .1 و .21 تنقلب داخل النص العربي إلى "1."؛ علامة اتجاه غير مرئية (LRM) تثبّتها
+  const mainEl = document.querySelector("main");
+  function fixToneCodes() {
+    const walker = document.createTreeWalker(mainEl, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      const fixed = n.data.replace(/(^|[^\d\w.\u200E])(\.\d{1,2})(?!\d)/g, "$1\u200E$2");
+      if (fixed !== n.data) n.data = fixed;
+    }
+  }
+  // كل محتوى جديد يظهر في الصفحة تُولّد صوره تلقائياً
+  new MutationObserver(() => { VIS.hydrate(document); fixToneCodes(); }).observe(document.querySelector("main"), { childList: true, subtree: true });
   applyTheme();
+  renderSidebar(); // عدّاد التقدم في الترويسة يظهر صحيحاً مهما كانت الصفحة المفتوحة
   setActiveView(state.activeView, false);
+  VIS.hydrate(document);
+  fixToneCodes();
 })();

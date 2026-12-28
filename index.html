@@ -35,26 +35,30 @@
       <nav class="main-nav" aria-label="التنقل الرئيسي">
         <button class="nav-pill active" data-view="curriculum" type="button">
           <span class="nav-icon" aria-hidden="true">✦</span>
-          <span>المنهج العلمي</span>
+          <span>المنهج</span>
+        </button>
+        <button class="nav-pill" data-view="gallery" type="button">
+          <span class="nav-icon" aria-hidden="true">❀</span>
+          <span>الدليل المصوّر</span>
         </button>
         <button class="nav-pill" data-view="lab" type="button">
           <span class="nav-icon" aria-hidden="true">◈</span>
-          <span>المختبر التفاعلي</span>
+          <span>المختبر</span>
         </button>
         <button class="nav-pill" data-view="clinic" type="button">
           <span class="nav-icon" aria-hidden="true">❖</span>
-          <span>عيادة مشاكل الصبغ</span>
+          <span>عيادة المشاكل</span>
         </button>
         <button class="nav-pill" data-view="exam" type="button">
           <span class="nav-icon" aria-hidden="true">✧</span>
-          <span>الاختبار والشهادة</span>
+          <span>الاختبار</span>
         </button>
       </nav>
 
       <div class="header-actions">
         <div class="progress-badge" id="header-progress-badge" title="نسبة إتمام المنهج">
           <span class="progress-dot" aria-hidden="true"></span>
-          <span id="header-progress-text">0 / 10</span>
+          <span id="header-progress-text" dir="ltr">0 / 15</span>
         </div>
         <button class="theme-toggle" id="theme-toggle-btn" type="button" aria-label="تبديل الوضع الداكن أو الفاتح" title="تبديل الإضاءة">
           <span class="theme-icon-light" aria-hidden="true">☾</span>
@@ -70,39 +74,45 @@
       <!-- Luxury Hero Banner -->
       <div class="hero-card" id="hero-banner">
         <div class="hero-content">
-          <span class="eyebrow">الأساسيات أولاً • ثم الإتقان العلمي لسحب اللون والصبغ</span>
+          <span class="eyebrow">افهمي • افحصي • تدرّبي • ثم اصبغي</span>
           <h2 id="hero-heading" class="hero-title">تعلّمي كيمياء الشعر والألوان <span class="gold-italic">بعقلية الخبيرة</span> لا بالتجربة العشوائية</h2>
           <p class="hero-lead">
             صُمّمت هذه الأكاديمية التفاعلية لتأخذكِ خطوة بخطوة من <strong>تشريح الشعرة ودرجة الحموضة والميلانين</strong>، وصولاً إلى <strong>سحب اللون الآمن (Bleaching)</strong>، <strong>الرنساج</strong>، <strong>تعديل الأندرتون المزعج</strong>، و<strong>تغطية الشيب</strong> بأسلوب علمي واضح ومصمّم خصيصاً للبنات.
           </p>
           <div class="hero-actions">
-            <button class="btn btn-primary" id="hero-start-btn" type="button">ابدئي من الوحدة الأولى ←</button>
-            <button class="btn btn-secondary" id="hero-lab-btn" type="button">جرّبي المختبر التفاعلي</button>
+            <button class="btn btn-primary" id="hero-start-btn" type="button">ابدئي من الصفر ←</button>
+            <button class="btn btn-secondary" id="hero-gallery-btn" type="button">تصفّحي الدليل المصوّر</button>
+            <button class="btn btn-secondary" id="hero-lab-btn" type="button">المختبر التفاعلي</button>
           </div>
           <div class="hero-stats">
             <div class="stat-item">
-              <strong>10 وحدات</strong>
-              <span>4 أساسيات + 3 تطبيق + 3 احتراف</span>
+              <strong><span data-count="modules">14</span> وحدة</strong>
+              <span>من الصفر إلى خطة التدريب</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong>5 أدوات</strong>
-              <span>مختبر + مخطط حالات معقّدة</span>
+              <strong><span data-count="figures">36</span> لوحة مصوّرة</strong>
+              <span>كل لوحة تُكبَّر باللمس</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong>12 حالة</strong>
+              <strong><span data-count="tools">7</span> أدوات</strong>
+              <span>منها «شو بصير لو؟»</span>
+            </div>
+            <div class="stat-divider" aria-hidden="true"></div>
+            <div class="stat-item">
+              <strong><span data-count="cases">15</span> حالة</strong>
               <span>في عيادة المشاكل</span>
-            </div>
-            <div class="stat-divider" aria-hidden="true"></div>
-            <div class="stat-item">
-              <strong>شهادة</strong>
-              <span>إتمام احترافية</span>
             </div>
           </div>
         </div>
 
         <div class="hero-visual" aria-hidden="true">
+          <div class="hero-photos">
+            <img data-gen="head:hero" alt="">
+            <img data-gen="head:moneypiece" alt="">
+            <img data-gen="head:rootmelt" alt="">
+          </div>
           <div class="swatch-fan">
             <div class="fan-strand strand-1" title="أسود طبيعي 1"><span>1</span></div>
             <div class="fan-strand strand-2" title="بني متوسط 4"><span>4</span></div>
@@ -132,7 +142,7 @@
               </div>
               <div class="sidebar-progress-info">
                 <h3>تقدّمكِ في الأكاديمية</h3>
-                <p id="sidebar-progress-desc">أنهيتِ 0 من أصل 7 وحدات علمية.</p>
+                <p id="sidebar-progress-desc"></p>
                 <button class="text-link-btn" id="reset-progress-btn" type="button">إعادة ضبط التقدّم</button>
               </div>
             </div>
@@ -140,7 +150,7 @@
             <div class="sidebar-section">
               <div class="phase-label">
                 <span class="phase-badge basics">المرحلة 1</span>
-                <span>الأساسيات العلمية (ابدئي هنا)</span>
+                <span>الأساسيات والفحص (ابدئي هنا)</span>
               </div>
               <ul class="module-list" id="module-list-basics"></ul>
             </div>
@@ -148,7 +158,7 @@
             <div class="sidebar-section">
               <div class="phase-label">
                 <span class="phase-badge app">المرحلة 2</span>
-                <span>التطبيق: سحب اللون والصبغ والعناية</span>
+                <span>التطبيق: التجهيز والسحب والصبغ</span>
               </div>
               <ul class="module-list" id="module-list-app"></ul>
             </div>
@@ -156,7 +166,7 @@
             <div class="sidebar-section">
               <div class="phase-label">
                 <span class="phase-badge mastery">المرحلة 3</span>
-                <span>الاحتراف والحالات المعقّدة (تصحيح الألوان)</span>
+                <span>تصحيح الألوان والتدريب العملي</span>
               </div>
               <ul class="module-list" id="module-list-mastery"></ul>
             </div>
@@ -168,6 +178,18 @@
       </div>
     </section>
 
+    <!-- ==================== VIEW: ILLUSTRATED GUIDE ==================== -->
+    <section id="view-gallery" class="view" aria-labelledby="gallery-heading">
+      <div class="section-header-card">
+        <div>
+          <span class="eyebrow">كل الرسومات في مكان واحد</span>
+          <h2 id="gallery-heading" class="section-title">الدليل المصوّر</h2>
+          <p class="section-subtitle">ارجعي إليه أثناء التدريب. اضغطي على أي رسم لتكبيره. الصور مرسومة أو مولّدة بالحاسوب للتوضيح وليست صوراً فوتوغرافية، والألوان تقريبية حسب شاشتك.</p>
+        </div>
+      </div>
+      <div id="gallery-container"></div>
+    </section>
+
     <!-- ==================== VIEW 2: INTERACTIVE LAB ==================== -->
     <section id="view-lab" class="view" aria-labelledby="lab-heading">
       <div class="section-header-card">
@@ -177,15 +199,21 @@
           <p class="section-subtitle">اختبري حسابات التفتيح، اكتشفي الأندرتون المخفي، استخدمي دائرة التعديل، وفكّكي أي رقم صبغة قبل لمس العبوة.</p>
         </div>
         <div class="lab-subtabs" role="tablist" aria-label="أدوات المختبر التفاعلي">
-          <button class="subtab-btn active" role="tab" aria-selected="true" data-lab-tab="multizone" type="button">مخطّط الحالات المعقّدة ✦</button>
+          <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="whatif" type="button">شو بصير لو؟ ✦</button>
+          <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="diagnosis" type="button">مساعد التشخيص</button>
+          <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="quantity" type="button">حاسبة الكميات</button>
+          <button class="subtab-btn active" role="tab" aria-selected="true" data-lab-tab="multizone" type="button">مخطّط الحالات المعقّدة</button>
           <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="simulator" type="button">محاكي السحب والصبغ</button>
           <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="levels" type="button">مقياس الدرجات (1–10)</button>
           <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="wheel" type="button">عجلة الألوان والمصححات</button>
-          <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="decoder" type="button">مفكك أرقام الصبغات</button>
+          <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="decoder" type="button">قارئ رموز الصبغات</button>
         </div>
       </div>
 
       <!-- Lab Panels -->
+      <div class="lab-panel" id="lab-panel-whatif" role="tabpanel"></div>
+      <div class="lab-panel" id="lab-panel-diagnosis" role="tabpanel"></div>
+      <div class="lab-panel" id="lab-panel-quantity" role="tabpanel"></div>
       <div class="lab-panel active" id="lab-panel-multizone" role="tabpanel"></div>
       <div class="lab-panel" id="lab-panel-simulator" role="tabpanel"></div>
       <div class="lab-panel" id="lab-panel-levels" role="tabpanel"></div>
@@ -227,7 +255,7 @@
         <div>
           <span class="eyebrow">التقييم النهائي الشامل</span>
           <h2 id="exam-heading" class="section-title">الاختبار العلمي والشهادة</h2>
-          <p class="section-subtitle">16 سؤالاً تطبيقياً وعلمياً تغطّي جميع الوحدات العشر بما فيها تصحيح الحالات المعقّدة. اجتيازكِ بنسبة <strong>80% فأكثر</strong> يمنحكِ شهادة إتمام احترافية قابلة للطباعة أو الحفظ كـ PDF.</p>
+          <p class="section-subtitle"><span data-count="questions">24</span> سؤالاً من كل الوحدات. اجتيازكِ بنسبة <strong>80% فأكثر</strong> يمنحكِ شهادة إتمام قابلة للطباعة أو الحفظ كـ PDF. الشهادة لإتمام التعلّم الذاتي وليست رخصة مهنية.</p>
         </div>
       </div>
 
@@ -242,9 +270,27 @@
     </div>
   </footer>
 
+  <!-- Term reminder -->
+  <div id="term-pop" class="term-pop" role="dialog" aria-label="معنى الكلمة" tabindex="-1" hidden></div>
+
+  <!-- Figure lightbox -->
+  <dialog id="zoom-dialog" class="zoom-dialog" aria-labelledby="zoom-title">
+    <div class="zoom-inner">
+      <button type="button" id="zoom-close" class="zoom-close" aria-label="إغلاق">✕</button>
+      <div class="zoom-art"></div>
+      <strong class="zoom-title" id="zoom-title"></strong>
+      <span class="zoom-sub"></span>
+    </div>
+  </dialog>
+
   <!-- Scripts loaded in exact classic order (offline/file:// compatible) -->
   <script src="curriculum-data.js"></script>
+  <script src="curriculum-practice.js"></script>
+  <script src="curriculum-start.js"></script>
   <script src="lab-data.js"></script>
+  <script src="lab-tools.js"></script>
+  <script src="visuals.js"></script>
+  <script src="lab-whatif.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
