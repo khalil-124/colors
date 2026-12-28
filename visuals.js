@@ -664,6 +664,7 @@
     return S(`${bowl(120, 42, 46, "#cfe0f3")}<rect x="32" y="122" width="${a}" height="30" fill="#7ea6d8"/><rect x="${32 + a}" y="122" width="${W - a}" height="30" fill="#efe2c8"/><rect x="32" y="122" width="${W}" height="30" fill="none" stroke="${INK}" stroke-width="2" rx="3"/>${Array.from({ length: Math.ceil(tot * 2) - 1 }, (_, i) => `<path d="M${32 + ((i + 1) * a) / 2} 152 v5" stroke="${INK}" stroke-width="1.5"/>`).join("")}<text x="120" y="174" text-anchor="middle" font-size="15" font-weight="800" fill="${INK}" direction="ltr">${lab}</text>`);
   };
 
+  const CURL = (x) => `M${x} 12 ${Array.from({ length: 5 }, (_, i) => `q${i % 2 ? -56 : 56} 20 0 30`).join(" ")}`;
   const FIGS = {
     /* ===== الأساسيات ===== */
     startZones: {
@@ -793,6 +794,14 @@
         [stretchPanel(`<path d="M34 62 Q100 66 164 62" stroke="#5d3d2c" stroke-width="4" fill="none"/><path d="M34 84 Q90 88 142 84" stroke="#5d3d2c" stroke-width="4" fill="none" opacity=".45"/>${arrow(168, 84, 148, 84, GRN)}<circle cx="168" cy="62" r="9" fill="${SKIN2}"/>`, ok(214, 26)), "سليمة", "تتمدد بلطف (الشعر البكر المبلل يتحمّل نحو 30%) ثم ترجع لطولها."],
         [stretchPanel(`<path d="M34 72 Q64 76 90 70" stroke="#5d3d2c" stroke-width="4" fill="none"/><path d="M112 78 Q138 74 160 78" stroke="#5d3d2c" stroke-width="4" fill="none"/><path d="M96 60 l5 9 M104 56 l0 10 M112 62 l-5 8" stroke="${RED}" stroke-width="2.4"/><circle cx="166" cy="78" r="9" fill="${SKIN2}"/>`, `<circle cx="214" cy="26" r="12" fill="#c98a2b"/><text x="214" y="32" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">!</text>`), "تنقطع فوراً", "هشّة وجافة: رطّبي وأعيدي التقييم. لا سحب الآن."],
         [stretchPanel(`<path d="M34 64 Q80 110 120 78 Q160 54 206 98" stroke="#d8c49a" stroke-width="2.6" fill="none"/><circle cx="208" cy="100" r="9" fill="${SKIN2}"/>`, no(214, 26)), "تتمدد كالعلكة", "لا ترجع لطولها: البنية الداخلية منهارة. ممنوع أي سحب."]
+      ]
+    },
+    curl: {
+      cat: "exam", title: "التجعيدة تخفي ثلاثة أشياء",
+      panels: [
+        [S(`<path d="${CURL(70)}" stroke="#5d3d2c" stroke-width="7" fill="none" stroke-linecap="round"/>${[[98, 28], [42, 58], [98, 88], [42, 118], [98, 148]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${RED}" stroke-width="3"/>`).join("")}<path d="M178 14 V162" stroke="#5d3d2c" stroke-width="7" stroke-linecap="round"/>`), "نقاط ضعيفة", "كل انحناءة مكان قد تنكسر فيه الشعرة. الشعر الأملس بلا انحناءات."],
+        [S(`<path d="${CURL(60)}" stroke="#5d3d2c" stroke-width="6" fill="none" stroke-linecap="round" transform="translate(0 4) scale(1 .62)"/>${arrow(104, 60, 142, 60, PLUM, 3)}<path d="M176 10 V146" stroke="#5d3d2c" stroke-width="6" stroke-linecap="round"/><path d="M176 146 V168" stroke="#d8b98a" stroke-width="6" stroke-linecap="round"/>`), "الطول الحقيقي", "شدّي الخصلة لتري طولها وأطرافها الفاتحة المتعبة."],
+        [S(`<path d="${CURL(62)}" stroke="#a9743f" stroke-width="6" fill="none" stroke-linecap="round"/>${ok(104, 22)}<path d="M178 14 q14 26 0 50 q-13 26 0 50 q10 24 2 48" stroke="#d9b46c" stroke-width="5" fill="none" stroke-linecap="round"/>${no(212, 22)}`), "بعد اختبار الخصلة", "رجعت التجعيدة: نكمل بحذر. ارتخت: نخفف أو نتوقف."]
       ]
     },
     thickness: {

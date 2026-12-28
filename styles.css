@@ -2843,6 +2843,13 @@ input[type="range"] {
 .eye-grid + .tool-note { margin-top: 1.2rem; }
 .eye-photo, .checkpoint-box { scroll-margin-top: 150px; }
 
+/* ==================== حاسبة السعر ==================== */
+.price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0.8rem 1rem; align-items: end; }
+.price-out { margin-top: 1rem; padding: 0.9rem 1.1rem; border-radius: 12px; background: var(--gold-soft); }
+.price-out p { margin: 0; }
+.price-main { font-size: 1.15rem; }
+.price-main strong { font-size: 1.6rem; color: var(--gold-deep); }
+
 /* ==================== شروط الشهادة ==================== */
 .gate-title { font-family: var(--font-display); font-size: 1.45rem; margin: 0 0 0.8rem; }
 .cert-gate { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
@@ -2866,26 +2873,28 @@ input[type="range"] {
   .eye-photo { max-width: 210px; }
 }
 
-/* ==================== PRINT (CERTIFICATE ONLY) ==================== */
+/* ==================== PRINT: الشهادة وحدها، في صفحة واحدة بالعرض ==================== */
+@page certificate { size: A4 landscape; margin: 10mm; }
 @media print {
-  body {
-    background: #FFFFFF !important;
-  }
-  body * {
-    visibility: hidden;
-  }
-  #printable-certificate, #printable-certificate * {
-    visibility: visible;
+  body:has(.view.active #printable-certificate) { background: #FFFFFF !important; }
+  body:has(.view.active #printable-certificate) *:not(:has(#printable-certificate)):not(#printable-certificate, #printable-certificate *) { display: none !important; }
+  body *:has(#printable-certificate) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    background: none !important;
+    box-shadow: none !important;
   }
   #printable-certificate {
-    position: fixed;
-    inset: 0;
+    page: certificate;
     margin: 0;
     width: 100%;
     max-width: none;
-    height: auto;
     box-shadow: none !important;
-    border-radius: 0;
+    break-inside: avoid;
     background: #FFFDF8 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

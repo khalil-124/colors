@@ -61,6 +61,7 @@
     },
     dx: LAB.dxDefault,
     mix: LAB.mixDefault,
+    price: { fixed: 400, income: 800, hours: 100, service: 1.5, materials: 5, profit: 10 },
     practiceDone: [], // تمارين نجحت مرتين متتاليتين
     practiceWins: {}, // نجاحات متتالية لم تكتمل بعد
     checkpointSeed: {}, // محاولة جديدة = ترتيب خيارات جديد
@@ -99,6 +100,7 @@
         activeView: validViews.includes(parsed.activeView) ? parsed.activeView : defaultState.activeView,
         dx: { ...defaultState.dx, ...(parsed.dx || {}) },
         mix: { ...defaultState.mix, ...(parsed.mix || {}) },
+        price: { ...defaultState.price, ...(parsed.price || {}) },
         whatif: { ...defaultState.whatif, ...(parsed.whatif || {}) },
         practiceDone: Array.isArray(parsed.practiceDone) ? parsed.practiceDone : [],
         practiceWins: parsed.practiceWins || {},
@@ -415,36 +417,36 @@
   /* ==================== MODULE 8 INTERACTIVE ZONE MAPPER ==================== */
   const ZONE_MAP_INFO = {
     zone1: {
-      title: "المنطقة 1: الجذور البكر وحرارة الفروة (0–2 سم)",
-      chemistry: "شعر بكر طبيعي منخفض المسامية + حرارة الجسم (~36.5°م) التي تضاعف سرعة الأوكسدة.",
-      developer: "10–15 Vol (أو 20 Vol بحذر)",
-      timing: "الأخيرة دائماً (أقصر مدة)",
-      overlapRisk: "منخفض على الشعرة — مرتفع لحساسية الفروة وHot Roots",
-      tip: "اتركيها حتى يوشك المنتصف على الوصول للدرجة المطلوبة، ثم طبّقي وعاء الجذور المخفف لتحقيق تطابق مثالي بدون توهّج!"
+      title: "المنطقة 1: الجذور",
+      chemistry: "شعر بكر وقوي، لكن دفء الرأس يسرّع الخلطة عليه.",
+      developer: "10 إلى 20 Vol",
+      timing: "بعد الوسط، وأقصر مدة",
+      overlapRisk: "الشعرة قوية. الخطر على الفروة، ومن الجذور المتوهجة.",
+      tip: "انتظري حتى يقترب الوسط من الدرجة، ثم ضعي خلطة الجذور."
     },
     zone2: {
-      title: "المنطقة 2: خط الالتقاء الحرج (Line of Demarcation / Band)",
-      chemistry: "الحد الفاصل بين الشعر البكر الجديد وبداية الخصل/الصبغة القديمة — أخطر نقطة لانكسار الشعرة!",
-      developer: "هامش عزل 2–3 ملم قبل القديم",
-      timing: "دقة عالية ومراقبة بالعين",
-      overlapRisk: "مرتفع جداً — خطر «التداخل القاتل» (Overlapping)!",
-      tip: "تتمدد بودرة السحب وتنتفخ أثناء التفاعل. اتركي هامشاً دقيقاً وادعكي الحد بدمج Root Melt لاحقاً بدلاً من تعريضه لمزيج مزدوج."
+      title: "المنطقة 2: خط الالتقاء",
+      chemistry: "هنا ينتهي الشعر الجديد ويبدأ القديم. أكثر مكان تنقطع عنده الشعرة.",
+      developer: "بلا خلطة: اتركي 2–3 ملم",
+      timing: "راقبيه طوال الوقت",
+      overlapRisk: "الأعلى. إذا لمست الخلطة القديم، تداخلت معه.",
+      tip: "الفرق الصغير الباقي نخفيه بالرنساج، لا بخلطة فوقه."
     },
     zone3: {
-      title: "المنطقة 3: المنتصف المختلط (Mid-Lengths)",
-      chemistry: "أبعد عن حرارة الفروة؛ وفي حالة الخصل القديمة تجتمع شعيرات بنية غامقة بجانب شقراء مسحوبة في نفس الخصلة!",
-      developer: "20 Vol للبني فقط + عزل الشقراء",
-      timing: "الأولى (أطول مدة تفاعل)",
-      overlapRisk: "متوسط إلى مرتفع إن لم تُفرَز الخصل القديمة",
-      tip: "افرزي الخصل الشقراء القديمة (Picking Out) وادهنيها بالبلسم الحاجز، ولفّي البني فقط في الفويل لتفتيح نظيف وآمن."
+      title: "المنطقة 3: الوسط",
+      chemistry: "بعيد عن دفء الرأس، فيحتاج وقتاً أطول. وقد نجد فيه خصلاً شقراء بجانب شعر بني.",
+      developer: "20 Vol على البني فقط",
+      timing: "أولاً، وأطول مدة",
+      overlapRisk: "متوسط، ويصير عالياً إذا لم نفصل الخصل الشقراء.",
+      tip: "أخرجي الخصل الشقراء بذيل المشط، وادهنيها ببلسم، وغلّفي البني وحده."
     },
     zone4: {
-      title: "المنطقة 4: الأطراف القديمة الهشّة (Ends)",
-      chemistry: "أعلى مسامية وأضعف مطاطية؛ تعرّضت لأقدم سحب وصبغات وحرارة وشمس.",
-      developer: "0 Vol (عزل) أو 5 Vol للرنساج فقط",
-      timing: "معزولة تماماً (آخر 5 د للرنساج)",
-      overlapRisk: "حرج جداً — خطر المطاطية والتقطّع وشفط الرنساج!",
-      tip: "رشّي بخاخ توحيد المسامية (Porosity Equalizer) قبل الرنساج، ولا تضعي بودرة سحب كاملة على أطراف شقراء مسحوبة مسبقاً أبداً."
+      title: "المنطقة 4: الأطراف القديمة",
+      chemistry: "أقدم شعر، وأكثره مسامية وضعفاً.",
+      developer: "لا سحب. 5 إلى 10 Vol للرنساج فقط",
+      timing: "معزولة، والرنساج عليها آخراً",
+      overlapRisk: "عالٍ جداً. قد تنقطع، وقد تصير رمادية من الرنساج.",
+      tip: "رشّي موحّد المسامية قبل الرنساج، وافحصي كل دقيقتين."
     }
   };
 
@@ -454,8 +456,8 @@
     return `
       <div class="widget-card" id="widget-zone-mapper">
         <div class="widget-header">
-          <h4>تفاعل: خريطة مناطق الشعرة الأربع (Hair Zone Mapping)</h4>
-          <span class="widget-hint">اضغطي على أي جزء من الخصلة لرؤية الأوكسجين والتوقيت ومخاطر التداخل</span>
+          <h4>اضغطي: أربع مناطق في خصلة واحدة</h4>
+          <span class="widget-hint">كل جزء له خلطة ووقت وخطر</span>
         </div>
         <div class="zone-mapper-grid">
           <div class="zone-svg-box">
@@ -494,13 +496,13 @@
           </div>
           <div class="anatomy-info">
             <h5>${escapeHtml(info.title)}</h5>
-            <p><strong>السلوك الكيميائي:</strong> ${escapeHtml(info.chemistry)}</p>
+            <p><strong>ماذا نعرف عنها؟</strong> ${escapeHtml(info.chemistry)}</p>
             <div class="zone-meta-grid">
               <div class="zone-meta-pill"><span>قوة الأوكسجين</span><strong>${escapeHtml(info.developer)}</strong></div>
-              <div class="zone-meta-pill"><span>ترتيب التوقيت</span><strong>${escapeHtml(info.timing)}</strong></div>
-              <div class="zone-meta-pill" style="grid-column:1/-1;"><span>خطر التداخل / التلف</span><strong>${escapeHtml(info.overlapRisk)}</strong></div>
+              <div class="zone-meta-pill"><span>متى؟</span><strong>${escapeHtml(info.timing)}</strong></div>
+              <div class="zone-meta-pill" style="grid-column:1/-1;"><span>الخطر</span><strong>${escapeHtml(info.overlapRisk)}</strong></div>
             </div>
-            <p style="margin:0.8rem 0 0;font-size:0.87rem;"><strong>نصيحة الخبيرة:</strong> ${escapeHtml(info.tip)}</p>
+            <p style="margin:0.8rem 0 0;font-size:0.87rem;"><strong>ماذا أفعل؟</strong> ${escapeHtml(info.tip)}</p>
           </div>
         </div>
       </div>`;
@@ -593,7 +595,7 @@
           </div>` : ""}
       </div>`;
 
-    const widgets = (mod.interactiveWidget === "hair-anatomy" ? buildAnatomyWidgetHtml() : "") + (mod.interactiveWidget === "zone-mapper" ? buildZoneMapperWidgetHtml() : "");
+    const widgets = (mod.interactiveWidget === "hair-anatomy" ? buildAnatomyWidgetHtml() : "") + (mod.interactiveWidget === "zone-mapper" ? buildZoneMapperWidgetHtml() : "") + (mod.interactiveWidget === "price" ? buildPriceHtml() : "");
 
     container.innerHTML = `
       <header class="lesson-header">
@@ -616,7 +618,7 @@
 
       ${buildRecallHtml(mod)}
 
-      ${mod.sections.map((sec, i) => renderSection(sec) + (i === 0 ? widgets : "")).join("")}
+      ${mod.sections.map((sec, i) => renderSection(sec) + (i === (mod.widgetAfter || 0) ? widgets : "")).join("")}
 
       ${mod.practice ? buildPracticeHtml(mod) : ""}
 
@@ -660,6 +662,24 @@
       </div>
     `;
     markTerms(container.querySelectorAll(".lesson-section, .objectives-box, .summary-card"));
+  }
+
+  /* حاسبة السعر: كلفة الساعة × المدة + المواد، ثم الربح */
+  const PRICE_FIELDS = [["fixed", "مصاريف الشهر (إيجار، كهرباء، أدوات)", 10], ["income", "الدخل الذي تريدينه في الشهر", 10], ["hours", "ساعات العمل المحجوزة في الشهر", 1], ["service", "مدة الخدمة بالساعات، مع التنظيف", 0.25], ["materials", "كلفة المواد لهذه الخدمة", 0.5], ["profit", "الربح %", 1]];
+  function priceResultHtml() {
+    const p = state.price, n = (v) => (Math.round(v * 10) / 10).toString();
+    if (!(p.hours > 0) || !(p.service > 0) || !(p.profit >= 0 && p.profit < 90) || p.fixed < 0 || p.income < 0 || p.materials < 0) return "<p>اكتبي أرقاماً موجبة: الساعات أكبر من صفر، والربح أقل من 90%.</p>";
+    const hour = (p.fixed + p.income) / p.hours, cost = hour * p.service + p.materials;
+    return `<p class="price-main">أقل سعر: <strong>${Math.ceil(cost / (1 - p.profit / 100))}</strong></p><p>كلفة الساعة ${n(hour)}، وكلفة الخدمة عليك ${n(cost)}. أقل من ذلك خسارة.</p>`;
+  }
+  function buildPriceHtml() {
+    return `
+      <div class="widget-card" id="widget-price">
+        <div class="widget-header"><h4>احسبي سعر خدمتك</h4><span class="widget-hint">غيّري الأرقام، بعملة بلدك. تُحفظ على جهازك فقط.</span></div>
+        <div class="price-grid">${PRICE_FIELDS.map(([k, label, step]) => `<div class="control-group"><label for="price-${k}">${label}</label><input id="price-${k}" class="styled-input" type="number" inputmode="decimal" min="0" step="${step}" data-price="${k}" value="${state.price[k]}"></div>`).join("")}</div>
+        <div class="price-out" id="price-out" aria-live="polite">${priceResultHtml()}</div>
+        <p class="tool-note">قارني النتيجة بأسعار منطقتك. أعلى منها بكثير؟ راجعي المصاريف أو المدة قبل أن تخفضي السعر.</p>
+      </div>`;
   }
 
   const quizImage = (q) => (q.img ? `<div class="quiz-img fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير صورة السؤال"><img data-gen="${q.img}" alt="صورة شعر للسؤال"></div>` : "");
@@ -2197,7 +2217,11 @@
   // Input & Change delegation
   document.addEventListener("input", (e) => {
     const t = e.target;
-    if (t.id === "sim-current") {
+    if (t.dataset.price) {
+      state.price[t.dataset.price] = Number(t.value);
+      saveState();
+      document.getElementById("price-out").innerHTML = priceResultHtml();
+    } else if (t.id === "sim-current") {
       state.sim.currentLevel = Number(t.value);
       saveState();
       renderSimulator();

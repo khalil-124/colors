@@ -176,7 +176,7 @@
 
   /* ==================== الترتيب التعليمي ==================== */
   DATA.modules.push(services);
-  const ORDER = ["mod-1", "mod-2", "mod-3", "mod-4", "mod-diagnosis", "mod-7", "mod-tools", "mod-technique", "mod-5", "mod-6", "mod-services", "mod-8", "mod-9", "mod-10", "mod-practice"];
+  const ORDER = ["mod-1", "mod-2", "mod-3", "mod-4", "mod-diagnosis", "mod-7", "mod-tools", "mod-technique", "mod-5", "mod-6", "mod-services", "mod-8", "mod-9", "mod-10", "mod-client", "mod-practice"];
   DATA.modules.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   DATA.modules.find((m) => m.id === "mod-7").sources = ["nhs", "burn", "eu16", "bond", "cosmetics"];
   DATA.modules.find((m) => m.id === "mod-6").sources = ["igoraroyal", "colortouch", "cosmetics", "schwarzkopf"];
