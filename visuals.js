@@ -670,6 +670,13 @@
   /* الضوء الراجع من الشعر: الإطار المنقّط قبل الرنساج، والعمود الملوّن بعده */
   const lightBars = (hair, dye, out, before, after) => S(`<rect x="14" y="12" width="54" height="34" rx="8" fill="${hair}"/><text x="82" y="35" text-anchor="middle" font-size="18" font-weight="800" fill="${INK}">+</text><circle cx="110" cy="29" r="16" fill="${dye}" stroke="#fff" stroke-width="2"/><text x="142" y="35" text-anchor="middle" font-size="18" font-weight="800" fill="${INK}">=</text><rect x="160" y="12" width="66" height="34" rx="8" fill="${out}"/><path d="M20 152 H220" stroke="${INK}" stroke-opacity=".4" stroke-width="1.5"/>${[["أحمر", "#c8413b"], ["أخضر", "#3f9a5c"], ["أزرق", "#3f6fb5"]].map(([t, c], i) => `<rect x="${34 + i * 64}" y="${152 - after[i]}" width="42" height="${after[i]}" rx="3" fill="${c}"/><rect x="${34 + i * 64}" y="${152 - before[i]}" width="42" height="${before[i]}" rx="3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${55 + i * 64}" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${t}</text>`).join("")}`);
 
+  const bowl2 = (x, c) => `<path d="M${x - 44} 122 H${x + 44} Q${x + 38} 168 ${x} 168 Q${x - 38} 168 ${x - 44} 122Z" fill="${INK}"/><ellipse cx="${x}" cy="122" rx="44" ry="10" fill="${c}" stroke="${INK}" stroke-width="2"/>`;
+  const headTop = (x) => S(`<path d="M112 20 L120 6 L128 20Z" fill="${SKIN}" stroke="${SKIN2}" stroke-width="2"/><ellipse cx="120" cy="96" rx="68" ry="78" fill="#6b4731"/><path d="M58 62 Q120 -4 182 62 Q120 26 58 62Z" fill="${SKIN}"/>${x}`);
+  const mixPic = (c1, t1, c2, t2, c3, t3, ink = "#fff") => {
+    const box = (x, y, w, c, t) => `<rect x="${x}" y="${y}" width="${w}" height="50" rx="10" fill="${c}" stroke="${INK}" stroke-opacity=".35" stroke-width="1.5"/><text x="${x + w / 2}" y="${y + 33}" text-anchor="middle" font-size="21" font-weight="800" fill="${ink}" stroke="${ink === "#fff" ? INK : "none"}" stroke-width="3" paint-order="stroke" direction="ltr">${t}</text>`;
+    return S(`${box(24, 20, 78, c1, t1)}<text x="120" y="54" text-anchor="middle" font-size="26" font-weight="800" fill="${INK}">+</text>${box(138, 20, 78, c2, t2)}${arrow(120, 80, 120, 104, INK, 3)}${box(60, 114, 120, c3, t3)}`);
+  };
+
   const CURL = (x) => `M${x} 12 ${Array.from({ length: 5 }, (_, i) => `q${i % 2 ? -56 : 56} 20 0 30`).join(" ")}`;
   const FIGS = {
     /* ===== الأساسيات ===== */
@@ -700,7 +707,7 @@
     boxCode: {
       cat: "start", title: "اقرئي رقم العلبة: 9.21",
       wide: S(`<rect x="60" y="24" width="360" height="172" rx="14" fill="#fff" stroke="${INK}" stroke-width="3"/><rect x="60" y="24" width="360" height="30" rx="14" fill="${PLUM}"/><text x="150" y="146" text-anchor="middle" font-size="86" font-weight="800" fill="${INK}">9</text><text x="206" y="146" text-anchor="middle" font-size="86" font-weight="800" fill="${INK}">.</text><text x="262" y="146" text-anchor="middle" font-size="86" font-weight="800" fill="#7a52a4">2</text><text x="336" y="146" text-anchor="middle" font-size="86" font-weight="800" fill="#4b7391">1</text>${num(150, 174, 1)}${num(262, 174, 2)}${num(336, 174, 3)}`, 480, 220),
-      legend: [["1", "الدرجة: 9", "كم هو فاتح. من 1 أسود إلى 10 أشقر فاتح جداً."], ["2", "الانعكاس الأول: 2", "اللون الأقوى. هنا بنفسجي لؤلؤي."], ["3", "الانعكاس الثاني: 1", "لمسة أخف. هنا رمادي."]]
+      legend: [["1", "الدرجة: 9", "كم هو فاتح. من 1 أسود إلى 10 أفتح أشقر."], ["2", "الانعكاس الأول: 2", "اللون الأقوى. هنا بنفسجي لؤلؤي."], ["3", "الانعكاس الثاني: 1", "لمسة أخف. هنا رمادي."]]
     },
     codes: {
       cat: "basics", title: "الفكرة نفسها، بأربع كتابات: درجة 7 رمادي", cls: "fig-tools",
@@ -1035,6 +1042,140 @@
         [`<div class="pair bad">${lock("ut9", "خصلة بلون أصفر فاتح")}<i style="background:#41607f"></i>${lock("ash8_9", "الخصلة نفسها بعد 8.11")}</div>`, "درجة 9: أصفر فاتح", "رمادي مخضر."]
       ],
       note: "الألوان محسوبة من قواعد المختبر، وليست صور شعر مصبوغ. أساس الرمادي هنا أزرق."
+    },
+    hennaTypes: {
+      cat: "safety", title: "ثلاث علب مكتوب عليها «حناء»",
+      panels: [
+        [shaft({ open: 0.15, inner: granules(26, "#2a1712", "h1"), outer: dots([[80, 20], [84, 52], [80, 84], [84, 118], [80, 150], [158, 34], [160, 68], [156, 102], [160, 136], [157, 166]], 6, "#d8662a", 'stroke="#fff" stroke-width="1.4"') + ok(24, 22) }), "طبيعية: ورق النبات فقط", "البرتقالي يلتصق بالشعرة. عنيد، لكنه بلا معادن."],
+        [shaft({ open: 0.3, inner: granules(26, "#2a1712", "h1"), outer: [[78, 24], [82, 66], [78, 110], [82, 150], [152, 40], [156, 84], [152, 128]].map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="13" rx="2" fill="#6f7f8c" stroke="#fff" stroke-width="1.4"/>`).join("") + '<path d="M196 60 q8 -10 0 -20 q-8 -10 0 -20 M212 66 q8 -10 0 -20 q-8 -10 0 -20" stroke="#b23b3b" stroke-width="3.4" fill="none" stroke-linecap="round"/>' + no(24, 22) }), "مركّبة: فيها معادن", "مع الأوكسجين: حرارة شديدة، ولون غريب، وتقطّع."],
+        [S(`<rect y="92" width="240" height="88" fill="${SKIN}"/><path d="M0 92 H240" stroke="${SKIN2}" stroke-width="4"/><ellipse cx="120" cy="120" rx="62" ry="20" fill="#c8504a" opacity=".55"/>${dots([[86, 116], [104, 126], [122, 114], [140, 127], [156, 117]], 6, "#b23b3b", 'stroke="#fff" stroke-width="1.4"')}<path d="M84 74 q18 -34 36 0 t36 0" stroke="#17110f" stroke-width="7" fill="none" stroke-linecap="round"/>${no(24, 22)}`), "سوداء: فيها PPD غالباً", "حساسية: احمرار وتورم وفقاعات. وقد تمنعك من الصبغة لاحقاً."]
+      ],
+      note: "رسم للشرح. المربعات الرمادية هي الأملاح المعدنية."
+    },
+    keratinSteps: {
+      cat: "safety", title: "الكيراتين: طبقة، وحرارة، وبخار",
+      panels: [
+        [shaft({ open: 0.2, outer: '<path d="M54 0 Q46 90 54 180 M186 0 Q194 90 186 180" stroke="#8fc3c9" stroke-width="12" fill="none" opacity=".9"/>' + num(20, 18, 1) }), "طبقة من الخارج", "المنتج يغطي الشعرة، فتدخل الصبغة بشكل مختلف."],
+        [S(`<rect x="100" y="0" width="40" height="180" fill="#7d4f3b"/><path d="M110 0 V180 M120 0 V180 M130 0 V180" stroke="#fff" stroke-opacity=".18" stroke-width="2"/><rect x="42" y="92" width="58" height="30" rx="6" fill="#4b4f57"/><rect x="140" y="92" width="58" height="30" rx="6" fill="#4b4f57"/><rect x="92" y="96" width="8" height="22" fill="${GOLD}"/><rect x="140" y="96" width="8" height="22" fill="${GOLD}"/><path d="M66 80 q9 -12 0 -24 q-9 -12 0 -24 M86 80 q9 -12 0 -24 q-9 -12 0 -24 M158 80 q9 -12 0 -24 q-9 -12 0 -24 M178 80 q9 -12 0 -24 q-9 -12 0 -24" stroke="#b23b3b" stroke-width="3.4" fill="none" stroke-linecap="round"/>${num(20, 18, 2)}`), "المكواة تطلق بخاراً", "قد يكون فيه فورمالديهايد. نافذة مفتوحة وشفاط."],
+        [S(`<rect x="44" y="50" width="46" height="92" rx="8" fill="#a8324a"/><rect x="56" y="32" width="22" height="20" rx="3" fill="${INK}"/><rect x="150" y="50" width="46" height="92" rx="8" fill="#8fc3c9"/><rect x="162" y="32" width="22" height="20" rx="3" fill="${INK}"/><text x="67" y="106" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">1</text><text x="173" y="106" text-anchor="middle" font-size="26" font-weight="800" fill="#24444a">2</text>${arrow(100, 96, 140, 96, INK, 3.4)}${ok(120, 158)}`), "الترتيب الأسهل", "1 اللون، ثم 2 الكيراتين. العكس يحتاج انتظاراً."]
+      ]
+    },
+    eyeWash: {
+      cat: "safety", title: "خلطة في العين: ماء، ثم طبيب",
+      panels: [
+        [S(`<path d="M30 26 H112 Q128 26 128 44" fill="none" stroke="#8b949c" stroke-width="13" stroke-linecap="round"/><path d="M118 54 V96 M128 54 V100 M138 54 V96" stroke="#5b9bd5" stroke-width="5" stroke-linecap="round"/><path d="M58 128 Q120 78 182 128 Q120 170 58 128Z" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="120" cy="126" r="19" fill="#7a5337"/><circle cx="120" cy="126" r="8" fill="${INK}"/><path d="M150 146 q22 10 40 26 M92 148 q-14 12 -26 24" stroke="#5b9bd5" stroke-width="4" fill="none" stroke-linecap="round"/><text x="196" y="58" text-anchor="middle" font-size="24" font-weight="800" fill="${INK}">20</text><text x="196" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">دقيقة</text>${num(24, 60, 1, RED)}`), "ماء جارٍ فوراً", "فاتر، 20 دقيقة. افتحي الجفنين بإصبعين نظيفين."],
+        [S(`<path d="M44 104 Q120 44 196 104 Q120 156 44 104Z" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="120" cy="101" r="23" fill="#7a5337"/><circle cx="120" cy="101" r="10" fill="${INK}"/><path d="M150 60 a26 26 0 0 1 44 -20 q-10 26 -44 20Z" fill="#cfe6f7" stroke="#5b9bd5" stroke-width="3"/>${arrow(136, 84, 156, 64, "#5b9bd5", 3)}${num(24, 22, 2, RED)}`), "انزعي العدسات", "في أسرع وقت. العدسة تحبس المادة فوق العين. ولا تفركي."],
+        [S(`<rect x="34" y="42" width="98" height="98" rx="18" fill="${GRN}"/><path d="M83 60 V122 M52 91 H114" stroke="#fff" stroke-width="19"/><rect x="156" y="66" width="46" height="74" rx="6" fill="#e8e1c8" stroke="${INK}" stroke-width="2"/><rect x="168" y="50" width="22" height="18" fill="${INK}"/><path d="M164 92 H194 M164 104 H194 M164 116 H184" stroke="${INK}" stroke-width="2.4"/>${num(24, 22, 3, RED)}`), "إلى الطوارئ", "حتى لو خفّ الألم. وخذي العلبة أو صورتها معك."]
+      ]
+    },
+    decide: {
+      cat: "start", title: "من لون إلى لون: أي طريق؟", cls: "fig-pairs",
+      panels: [
+        [`<div class="pair">${lock("lv7", "خصلة درجة 7")}<i style="background:#7a4e5d"></i>${lock("lv5", "خصلة درجة 5")}</div>`, "7 إلى 5: أغمق", "صبغة فقط."],
+        [`<div class="pair">${lock("lv5", "خصلة بكر درجة 5")}<i style="background:#b88a55"></i>${lock("lv6", "خصلة درجة 6")}</div>`, "بكر 5 إلى 6: أفتح قليلاً", "صبغة دائمة مع 20 Vol."],
+        [`<div class="pair">${lock("lv4", "خصلة بكر درجة 4")}<i style="background:#ecbb3f"></i>${lock("lv9", "خصلة درجة 9")}</div>`, "بكر 4 إلى 9: أفتح كثيراً", "سحب، ثم رنساج."],
+        [`<div class="pair bad">${lock("lv4", "خصلة مصبوغة درجة 4")}<i style="background:#b23b3b"></i>${lock("lv7", "خصلة درجة 7")}</div>`, "مصبوغ 4 إلى 7", "الصبغة لا تكفي! نخرج اللون القديم أولاً."]
+      ]
+    },
+    mixMath: {
+      cat: "hands", title: "نصف ونصف: أين يصل الناتج؟",
+      panels: [
+        [mixPic("#946441", "6.0", "#d0a869", "8.0", "#b78a56", "7.0"), "درجتان", "15 غ + 15 غ. الناتج في الوسط تقريباً."],
+        [mixPic("#b78a56", "7.0", "#c98a35", "7.3", "#c08a46", "7.03"), "انعكاسان", "الدرجة نفسها، والذهبي أخف من 7.3 وحدها."],
+        [mixPic("#cfe0f3", "20", "#e8f0f8", "10", "#dbe8f5", "15 Vol", INK), "أوكسجينان", "من الشركة نفسها. القوة في الوسط."]
+      ]
+    },
+    phScale: {
+      cat: "basics", title: "الحموضة: ما يفتح الباب وما يغلقه",
+      panels: [
+        [S(`<defs><linearGradient id="phg"><stop offset="0" stop-color="#d9483b"/><stop offset=".35" stop-color="#f0b63c"/><stop offset=".5" stop-color="#7fb069"/><stop offset=".75" stop-color="#4a7fb0"/><stop offset="1" stop-color="#5b3f86"/></linearGradient></defs><rect x="16" y="78" width="208" height="26" rx="13" fill="url(#phg)"/>${[[16, "0"], [97, "5.5"], [120, "7"], [165, "10"], [224, "14"]].map(([x, t]) => `<text x="${Math.min(212, Math.max(24, x))}" y="126" text-anchor="middle" font-size="14" font-weight="800" fill="${INK}">${t}</text>`).join("")}<path d="M97 74 V56 M165 74 V56" stroke="${INK}" stroke-width="2.4"/><text x="88" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">الفروة</text><text x="172" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">خلطة السحب</text><text x="36" y="156" text-anchor="middle" font-size="14" font-weight="700" fill="#a8322a">حمضي</text><text x="204" y="156" text-anchor="middle" font-size="14" font-weight="700" fill="#5b3f86">قلوي</text>`), "المقياس من 0 إلى 14", "الوسط 7 مثل الماء. الفروة قريبة من 5.5، وخلطة السحب نحو 10."],
+        [shaft({ open: 0.95, inner: granules(22, "#2a1712", "ph1") }) , "مع منتج قلوي", "الحراشف مرفوعة. الباب مفتوح، والشعر خشن."],
+        [shaft({ open: 0.05, inner: granules(22, "#2a1712", "ph1") }), "بعد بلسم حمضي", "الحراشف هابطة. الباب مغلق، والشعر أملس ولامع."]
+      ],
+      note: "رسم للشرح. رقم خلطة السحب يختلف من منتج لآخر."
+    },
+    greying: {
+      cat: "basics", title: "لماذا تخرج الشعرة بيضاء؟",
+      panels: [[9, "#4a2f22", "مصنع اللون يعمل", "خلايا كثيرة تملأ الشعرة بالحبيبات، فتخرج ملونة."], [3, "#a08d7e", "المصنع يضعف", "خلايا أقل مع العمر، فاللون أفتح."], [0, "#f3f0ea", "المصنع توقف", "لا حبيبات: الشعرة بيضاء، وبلا لون مخفي."]].map(([n, c, t, cap]) => [
+        S(`<rect y="70" width="240" height="110" fill="${SKIN}"/><path d="M0 70 H240" stroke="${SKIN2}" stroke-width="4"/><path d="M96 70 Q92 128 84 146 Q88 172 120 172 Q152 172 156 146 Q148 128 144 70Z" fill="${SKIN2}"/><path d="M106 0 H134 V120 Q146 134 142 150 Q138 164 120 164 Q102 164 98 150 Q94 134 106 120Z" fill="${c}" stroke="${INK}" stroke-opacity=".45" stroke-width="1.6"/>${dots([[106, 150], [114, 156], [122, 158], [130, 154], [136, 147], [110, 141], [119, 147], [128, 143], [120, 135]].slice(0, n), 4.6, "#1d100b", 'stroke="#e9b872" stroke-width="1.5"')}${dots([[112, 112], [126, 96], [114, 80], [127, 62], [113, 46], [126, 30], [114, 14], [120, 104], [121, 38]].slice(0, n), 2.8, "#1d100b")}`), t, cap]),
+      note: "النقاط داخل الجذر هي الخلايا التي تصنع اللون."
+    },
+    scalpCheck: {
+      cat: "safety", title: "الفروة: أبدأ أم أؤجل؟",
+      panels: [
+        ["", ok(120, 34), "سليمة: نكمل", "لون واحد، بلا ألم ولا جروح."],
+        ['<ellipse cx="120" cy="122" rx="78" ry="26" fill="#c8504a" opacity=".5"/>' + dots([[84, 116], [120, 128], [156, 118], [138, 108]], 5, "#a8322a", 'stroke="#fff" stroke-width="1.2"'), no(120, 34), "احمرار أو بثور: نؤجل", "انتظري حتى تهدأ تماماً، أو اسألي طبيباً."],
+        ['<path d="M76 116 l16 8 l-5 9 l18 5 M144 110 l14 9 l-8 7 l18 7" stroke="#a8322a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M106 146 l12 -5 l8 6 l-10 6Z M170 146 l11 -5 l7 6 l-9 5Z M56 140 l10 -4 l7 5 l-9 5Z" fill="#fff" stroke="#c9a58d" stroke-width="1.4"/>', no(120, 34), "جروح أو قشور: لا نبدأ", "الخلطة تحرق الجلد المفتوح. طبيب أولاً."]
+      ].map(([mark, sign, t, c]) => [S(`<rect y="78" width="240" height="102" fill="${SKIN}"/><path d="M0 78 H240" stroke="${SKIN2}" stroke-width="4"/>${mark}${[14, 40, 66, 174, 200, 226].map((x) => `<path d="M${x} 92 Q${x + (x < 120 ? -10 : 10)} 46 ${x + (x < 120 ? -22 : 22)} 0" stroke="#4a2f22" stroke-width="6" fill="none" stroke-linecap="round"/>`).join("")}${sign}`), t, c]),
+      note: "نفتح الشعر خطاً رفيعاً، وننظر إلى الجلد بين الجهتين."
+    },
+    tonerWatch: {
+      cat: "hands", title: "الرنساج: متى أشطف؟",
+      panels: [
+        [lock("toneYellow", "خصلة صفراء"), "ما زال أصفر", "انتظري، وافحصي بعد 3 دقائق."],
+        [lock("toneYellowFix", "خصلة بيج هادئة"), "بيج هادئ: الآن!", "اشطفي فوراً، حتى لو بقي وقت."],
+        [lock("overtone", "خصلة أطرافها رمادية بنفسجية"), "الأطراف رمادية", "تأخرنا على الأطراف المسامية. ضعيها آخراً."]
+      ]
+    },
+    zones: {
+      cat: "hands", title: "رأس واحد، وثلاث خطط",
+      cls: "fig-side", wide: `<div class="zone-photo">${img("look:#3c2a22.#6b4731.#dcc08a.#e9e6e1.0.0", "شعر من الخلف: جذور غامقة ومنتصف بني وأطراف شقراء")}<b style="top:14%">1</b><b style="top:46%">2</b><b style="top:80%">3</b></div>`,
+      legend: [["1", "الجذور: جديدة وقوية", "درجة 4، وبكر. بودرة هادئة، وفي الدور الأخير، لأن الرأس دافئ."], ["2", "الوسط: مصبوغ وغامق", "عليه لون قديم. بودرة هنا أولاً، لأنه الأبطأ."], ["3", "الأطراف: مسحوبة وضعيفة", "درجة 9. لا بودرة. بلسم وورقة تحميها، ثم رنساج فقط."]]
+    },
+    meetLine: {
+      cat: "hands", title: "خط الالتقاء: أين أتوقف؟",
+      panels: [
+        [104, 0, "صحيح: نترك 2–3 ملم", "الخلطة تنتفخ وحدها نحو القديم.", 1],
+        [146, 1, "خطأ: لمست القديم", "سحب فوق سحب. الشعرة تنقطع هنا.", 0],
+        [66, 0, "خطأ: بعيد جداً", "يبقى خط غامق واضح بين اللونين.", 0]
+      ].map(([h, brk, t, c, good]) => [S(`<g>${[84, 104, 124, 144].map((x) => `<rect x="${x}" y="0" width="14" height="116" fill="#4a2f22"/><rect x="${x}" y="116" width="14" height="${brk ? 22 : 64}" fill="#e6cd96"/>${brk ? `<path d="M${x} 138 l5 7 l4 -5 l5 6" stroke="#a8322a" stroke-width="2.4" fill="none"/><rect x="${x + 3}" y="154" width="14" height="26" fill="#e6cd96" transform="rotate(8 ${x + 8} 160)"/>` : ""}`).join("")}</g><rect x="74" y="8" width="96" height="${h - 8}" rx="12" fill="#dfe9f7" fill-opacity=".9" stroke="#8fa9cc" stroke-width="2"/><path d="M60 116 H184" stroke="${RED}" stroke-width="2.4" stroke-dasharray="6 5"/><text x="206" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">جديد</text><text x="206" y="156" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">قديم</text>${good ? ok(24, 22) : no(24, 22)}`), t, c]),
+      note: "الأزرق الفاتح هو خلطة السحب. الخط الأحمر المتقطع هو خط الالتقاء."
+    },
+    nineCase: {
+      cat: "hands", title: "الحالة نفسها، وثلاث نهايات", cls: "fig-heads",
+      panels: [
+        [img("look:#3c2a22.#a98452.#e2c98f.#e9e6e1.0.0", "جذور بني غامق وأطوال شقراء قديمة"), "الآن", "جذور غامقة، وشقار قديم مائل للأصفر."],
+        [img("head:rootmelt", "أشقر بجذور ناعمة"), "الطريق 1: تجديد الخصل", "الخط اختفى، والجذور ناعمة."],
+        [img("look:#dcc79c.#e2d0aa.#e8dabb.#e9e6e1.0.0", "أشقر كامل"), "الطريق 2: أشقر كامل", "الأصعب. جلستان أو أكثر."],
+        [img("look:#4b3124.#5a3b2a.#664430.#e9e6e1.0.0", "بني دافئ"), "الطريق 3: عودة إلى البني", "بلا سحب. تعبئة، ثم بني."]
+      ]
+    },
+    blackOut: {
+      cat: "hands", title: "الخروج من الأسود: على مراحل",
+      panels: [
+        [lock("lv1", "خصلة سوداء"), "1. أسود متراكم", "طبقات صبغة فوق بعضها."],
+        [lock("ut5", "خصلة حمراء برتقالية"), "2. بعد مزيل اللون", "دافئ ومائل للأحمر. هذا طبيعي."],
+        [lock("ut7", "خصلة برتقالية صفراء"), "3. بعد سحب هادئ", "نتوقف عند 6 أو 7 اليوم."],
+        [lock("toneOrangeFix", "خصلة بني فاتح هادئ"), "4. بعد الرنساج", "لون جميل تخرج به من أول جلسة."]
+      ]
+    },
+    wipeCheck: {
+      cat: "hands", title: "امسحي نقطة وانظري: أكمل أم أشطف؟",
+      panels: [["ut5", "أحمر برتقالي", "أكملي، إذا كانت الشعرة ترجع والوقت لم ينتهِ.", 0], ["ut7", "برتقالي أصفر", "الهدف 7؟ اشطفي. الهدف 9؟ أكملي.", 0], ["ut9", "أصفر فاتح", "الهدف 9؟ اشطفي الآن، ثم الرنساج.", 0], ["ut10", "أصفر شاحب جداً", "توقفي دائماً. بعده تتلف الشعرة، ولا تصير بيضاء.", 0]].map(([l, t, c]) => [lock(l, "خصلة لونها " + t), t, c])
+    },
+    dyeOnDyed: {
+      cat: "start", title: "صبغة 9 فوق شعر مصبوغ بني", cls: "fig-heads",
+      panels: [
+        [img("look:#70492f.#523829.#523829.#e9e6e1.0.0", "جذور طبيعية وأطوال مصبوغة بني"), "قبل", "الجذور طبيعية 5. والأطوال مصبوغة 4."],
+        [img("look:#c48a4a.#543a2b.#523829.#e9e6e1.0.0", "جذور فاتحة وأطوال بنية"), "بعد صبغة 9", "الجذور فتحت وحدها. والأطوال بقيت بنية!"]
+      ]
+    },
+    twoBowls: {
+      cat: "hands", title: "وعاءان على خصلة واحدة",
+      panels: [
+        [S(`${bowl2(120, "#8a6a48")}<rect x="96" y="6" width="48" height="46" rx="6" fill="#8a6a48"/><rect x="96" y="52" width="48" height="46" fill="#efe0b4"/>${num(172, 30, 1)}`), "1. وعاء الجذور", "أغمق بدرجة أو درجتين، على أول 3–5 سم."],
+        [S(`${bowl2(120, "#e3d2ac")}<rect x="96" y="6" width="48" height="40" rx="6" fill="#8a6a48"/><rect x="96" y="46" width="48" height="52" fill="#e3d2ac"/>${num(172, 72, 2)}`), "2. وعاء الأطوال", "بدرجة الشعر نفسها. والأطراف آخراً."],
+        [S(`<defs><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset=".22" stop-color="#8a6a48"/><stop offset=".62" stop-color="#e3d2ac"/></linearGradient></defs><rect x="82" y="8" width="64" height="164" rx="8" fill="url(#tb)"/><g fill="${INK}"><rect x="66" y="62" width="100" height="11" rx="4"/>${Array.from({ length: 11 }, (_, i) => `<rect x="${69 + i * 9}" y="70" width="4" height="26" rx="2"/>`).join("")}</g>${arrow(190, 62, 190, 116, PLUM, 3.4)}${ok(24, 22)}`), "3. مشّطي الحد", "المشط يذيب اللونين، فلا يظهر خط."]
+      ]
+    },
+    foilMap: {
+      cat: "hands", title: "أين أضع الأوراق؟ الرأس من فوق",
+      panels: [
+        [headTop('<path d="M78 74 L162 74 L120 150Z" fill="#e6cd96" fill-opacity=".85" stroke="#fff" stroke-width="3"/>'), "1. المثلث", "من الصدغين إلى قمة الرأس. الباقي مثبّت بعيداً."],
+        [headTop([[138, 22, 1], [120, 44, 2], [102, 66, 3], [84, 84, 4]].map(([y, w, n]) => `<rect x="${120 - w / 2}" y="${y - 7}" width="${w}" height="13" rx="3" fill="#dfe5ea" stroke="#8b949c" stroke-width="1.5"/>${num(120, y, n)}`).join("") + arrow(196, 138, 196, 78, PLUM, 3.2)), "2. من القمة إلى الأمام", "ورقة، ثم شعر متروك، ثم ورقة."],
+        [headTop('<rect x="62" y="44" width="26" height="13" rx="3" fill="#dfe5ea" stroke="#8b949c" stroke-width="1.5" transform="rotate(-38 75 50)"/><rect x="152" y="44" width="26" height="13" rx="3" fill="#dfe5ea" stroke="#8b949c" stroke-width="1.5" transform="rotate(38 165 50)"/><rect x="106" y="30" width="28" height="13" rx="3" fill="#dfe5ea" stroke="#8b949c" stroke-width="1.5"/>'), "3. خط الوجه آخراً", "شعره رفيع، ويفتح أسرع."]
+      ],
+      note: "الوجه إلى الأعلى في الرسم، والرقبة إلى الأسفل."
     },
     filling: {
       cat: "hands", title: "لماذا نعبّئ قبل التغميق؟",

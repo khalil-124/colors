@@ -2672,6 +2672,36 @@ input[type="range"] {
 .recall-grid details[open] { padding-bottom: 0.8rem; }
 .recall-grid summary { padding: 0.7rem 0; font-weight: 700; cursor: pointer; }
 .learned-box { margin: 1.4rem 0; }
+.calc { white-space: nowrap; }
+.try-it { margin: 1rem 0 0; border: 1px dashed var(--gold); border-radius: 14px; background: var(--bg-surface-soft); }
+.try-it summary::-webkit-details-marker { display: none; }
+.try-it summary { list-style: none; padding: 0.85rem 1rem; cursor: pointer; line-height: 1.8; }
+.try-it summary b { display: block; color: var(--gold-deep); font-size: 0.86rem; }
+.try-it summary::after { content: "افتحي الجواب"; display: block; font-size: 0.82rem; text-decoration: underline; color: var(--text-secondary); }
+.try-it[open] summary::after { content: "أخفي الجواب"; }
+.try-it p { margin: 0; padding: 0 1rem 0.95rem; }
+.nav-badge { display: inline-block; min-width: 1.35em; padding: 0 0.35em; border-radius: 99px; background: #9c3232; color: #fff; font-size: 0.74em; line-height: 1.55; text-align: center; }
+.nav-badge[hidden] { display: none; }
+.review-top { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: baseline; margin-bottom: 0.8rem; }
+.review-done { text-align: center; padding: 1.6rem 1rem; }
+.review-done h3 { margin: 0 0 0.4rem; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin-top: 1rem; }
+.sheet-bar { display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: space-between; align-items: center; margin: 2rem 0 0.8rem; }
+.sheet-bar h3 { margin: 0; }
+.work-sheet { background: #fffdf8; color: #2c211c; border: 1px solid #d9c6a8; border-radius: 16px; padding: 1.3rem; }
+.work-sheet h4 { margin: 0 0 0.45rem; font-size: 1rem; color: #7a4a1c; }
+.work-sheet .sheet-title { margin: 0 0 0.9rem; font-size: 1.25rem; color: #2c211c; }
+.sheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.2rem; }
+.sheet-grid > section { min-width: 0; }
+.sheet-wide { grid-column: 1 / -1; }
+.work-sheet table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.work-sheet th, .work-sheet td { border: 1px solid #ddcfb8; padding: 0.32rem 0.5rem; text-align: right; line-height: 1.6; color: #2c211c; }
+.work-sheet th { background: #f3e8d6; }
+.work-sheet ul { margin: 0; padding-inline-start: 1.1rem; font-size: 0.9rem; line-height: 1.8; }
+.work-sheet .sheet-stop { border: 2px solid #9c3232; border-radius: 12px; padding: 0.7rem 0.9rem; }
+.work-sheet .sheet-stop h4 { color: #9c3232; }
+.sheet-dot { display: inline-block; width: 0.95em; height: 0.95em; border-radius: 50%; margin-inline-end: 0.4em; vertical-align: -0.1em; border: 1px solid rgba(0, 0, 0, 0.25); }
+@media (max-width: 700px) { .sheet-grid { grid-template-columns: minmax(0, 1fr); } .work-sheet { padding: 0.9rem; } .work-sheet th, .work-sheet td { padding: 0.3rem 0.35rem; font-size: 0.82rem; } }
 .learned-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .words-group { margin-bottom: 1.6rem; }
 
@@ -2899,4 +2929,20 @@ input[type="range"] {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* ==================== PRINT: ورقة العمل، صفحة واحدة بالطول ==================== */
+@page sheet { size: A4 portrait; margin: 9mm; }
+@media print {
+  body:has(.view.active #work-sheet) { background: #FFFFFF !important; }
+  body:has(.view.active #work-sheet) *:not(:has(#work-sheet)):not(#work-sheet, #work-sheet *) { display: none !important; }
+  body *:has(> #work-sheet), body:has(.view.active #work-sheet) *:has(#work-sheet) {
+    display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+    min-height: 0 !important; max-width: none !important; background: none !important; box-shadow: none !important;
+  }
+  #work-sheet { page: sheet; border: 0; padding: 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #work-sheet .sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5mm 5mm; }
+  #work-sheet table, #work-sheet ul { font-size: 9.5pt; }
+  #work-sheet th, #work-sheet td { padding: 1mm 1.6mm; font-size: 9.5pt; line-height: 1.45; }
+  #work-sheet ul { line-height: 1.6; }
 }

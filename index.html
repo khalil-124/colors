@@ -49,6 +49,10 @@
           <span class="nav-icon" aria-hidden="true">❖</span>
           <span>عيادة المشاكل</span>
         </button>
+        <button class="nav-pill" data-view="review" type="button">
+          <span class="nav-icon" aria-hidden="true">↻</span>
+          <span>المراجعة <b class="nav-badge" id="review-badge" hidden></b></span>
+        </button>
         <button class="nav-pill" data-view="exam" type="button">
           <span class="nav-icon" aria-hidden="true">✧</span>
           <span>الاختبار</span>
@@ -58,7 +62,7 @@
       <div class="header-actions">
         <div class="progress-badge" id="header-progress-badge" title="نسبة إتمام المنهج">
           <span class="progress-dot" aria-hidden="true"></span>
-          <span id="header-progress-text" dir="ltr">0 / 18</span>
+          <span id="header-progress-text" dir="ltr">0 / 20</span>
         </div>
         <button class="theme-toggle" id="theme-toggle-btn" type="button" aria-label="تبديل الوضع الداكن أو الفاتح" title="تبديل الإضاءة">
           <span class="theme-icon-light" aria-hidden="true">☾</span>
@@ -75,9 +79,9 @@
       <div class="hero-card" id="hero-banner">
         <div class="hero-content">
           <span class="eyebrow">افهمي • افحصي • تدرّبي • ثم اصبغي</span>
-          <h2 id="hero-heading" class="hero-title">تعلّمي كيمياء الشعر والألوان <span class="gold-italic">بعقلية الخبيرة</span> لا بالتجربة العشوائية</h2>
+          <h2 id="hero-heading" class="hero-title">تعلّمي صبغ الشعر <span class="gold-italic">من الصفر</span>، خطوة بعد خطوة</h2>
           <p class="hero-lead">
-            صُمّمت هذه الأكاديمية التفاعلية لتأخذكِ خطوة بخطوة من <strong>تشريح الشعرة ودرجة الحموضة والميلانين</strong>، وصولاً إلى <strong>سحب اللون الآمن (Bleaching)</strong>، <strong>الرنساج</strong>، <strong>تعديل الأندرتون المزعج</strong>، و<strong>تغطية الشيب</strong> بأسلوب علمي واضح ومصمّم خصيصاً للبنات.
+            لا تحتاجين أي معرفة سابقة. نبدأ بسؤال بسيط: <strong>ما هي الشعرة؟</strong> ثم نتعلم قراءة رقم العلبة، واختيار اللون، وتفتيح الشعر بأمان. كل كلمة جديدة لها شرح قصير وقت ظهورها، وكل فكرة معها صورة أو تجربة.
           </p>
           <div class="hero-actions">
             <button class="btn btn-primary" id="hero-start-btn" type="button">ابدئي من الصفر ←</button>
@@ -86,12 +90,12 @@
           </div>
           <div class="hero-stats">
             <div class="stat-item">
-              <strong><span data-count="modules">18</span> وحدة</strong>
+              <strong><span data-count="modules">20</span> وحدة</strong>
               <span>من الصفر إلى خطة التدريب</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong><span data-count="figures">48</span> لوحة مصوّرة</strong>
+              <strong><span data-count="figures">65</span> لوحة مصوّرة</strong>
               <span>كل لوحة تُكبَّر باللمس</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
@@ -101,7 +105,7 @@
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong><span data-count="cases">15</span> حالة</strong>
+              <strong><span data-count="cases">16</span> حالة</strong>
               <span>في عيادة المشاكل</span>
             </div>
           </div>
@@ -120,7 +124,7 @@
             <div class="fan-strand strand-4" title="أشقر عسلي 8"><span>8</span></div>
             <div class="fan-strand strand-5" title="أشقر بلاتيني 10"><span>10</span></div>
           </div>
-          <div class="hero-visual-caption">من الميلانين الداكن إلى البلاتيني اللامع — علمٌ وليس حظاً</div>
+          <div class="hero-visual-caption">من 1 الأغمق إلى 10 الأفتح: أول شيء ستتعلمينه</div>
         </div>
       </div>
 
@@ -251,6 +255,19 @@
       <div class="clinic-grid" id="clinic-grid"></div>
     </section>
 
+    <!-- ==================== VIEW: REVIEW & WORK SHEET ==================== -->
+    <section id="view-review" class="view" aria-labelledby="review-heading">
+      <div class="section-header-card">
+        <div>
+          <span class="eyebrow">خمس دقائق في اليوم</span>
+          <h2 id="review-heading" class="section-title">المراجعة وورقة العمل</h2>
+          <p class="section-subtitle">أسئلة الدروس تعود إليك بعد أيام، قبل أن تنسيها. ما أخطأتِ فيه يعود أسرع. وتحتها ورقة واحدة للطباعة تضعينها على طاولة العمل.</p>
+        </div>
+      </div>
+      <div id="review-container"></div>
+      <div id="sheet-container"></div>
+    </section>
+
     <!-- ==================== VIEW 4: EXAM & CERTIFICATE ==================== -->
     <section id="view-exam" class="view" aria-labelledby="exam-heading">
       <div class="section-header-card">
@@ -288,6 +305,7 @@
   <!-- Scripts loaded in exact classic order (offline/file:// compatible) -->
   <script src="curriculum-data.js"></script>
   <script src="curriculum-practice.js"></script>
+  <script src="curriculum-extra.js"></script>
   <script src="curriculum-services.js"></script>
   <script src="curriculum-tests.js"></script>
   <script src="photo-base.js"></script>

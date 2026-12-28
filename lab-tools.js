@@ -31,10 +31,10 @@
 
     if (a.allergy === "fail") add(stop, "ظهر تفاعل في اختبار الحساسية. لا تستخدمي هذا المنتج إطلاقاً، واستشيري طبيب جلدية.", "patch");
     if (a.scalp === "broken") add(stop, "الفروة مجروحة أو ملتهبة. أجّلي أي كيماويات حتى تشفى تماماً.");
-    if (a.metal === "fail") add(stop, "تفاعل أملاح معدنية. لا سحب ولا صبغة مؤكسدة على هذا الشعر، والحل قص الجزء المعالج.", "metal");
+    if (a.metal === "fail") add(stop, "تفاعل أملاح معدنية. لا سحب، ولا أي صبغة تُخلط مع أوكسجين. الحل قصّ هذا الجزء.", "metal");
     if (a.elasticity === "gummy") {
       if (lifting) add(stop, "الشعر يتمدد كالعلكة. لا سحب بأي قوة، ولا يحل ذلك منتج روابط.", "elasticity");
-      else add(care, "الشعر منهك جداً: لون مباشر بلا أوكسجين فقط، وفكّري في قص الجزء المطاطي.", "elasticity");
+      else add(stop, "الشعر منهك جداً: لا سحب ولا صبغة. قصّ الجزء المطاطي هو الحل.", "elasticity");
     }
     if (a.strand === "fail") {
       if (lifting) add(stop, "الخصلة لم تتحمل الاختبار، وباقي الرأس لن يتحمل. غيّري الهدف.");
@@ -46,7 +46,7 @@
     if (lifting && a.elasticity === "brittle") add(wait, "الشعر هش: أجّلي السحب أسابيع، رطّبي وقصّي الأطراف ثم أعيدي الفحص.", "elasticity");
     if (a.strand === "none") add(wait, lifting ? "اعملي اختبار خصلة بالخلطة نفسها قبل الرأس كاملاً." : "اعملي اختبار خصلة صغيراً لتعرفي اللون والوقت.");
 
-    if (a.history === "relaxed" && lifting) add(care, "الشعر المفرود كيميائياً يتلف بسرعة مع السحب. لا تبدئي إلا بإشراف مختصة، أو اختاري لوناً بلا تفتيح.");
+    if (a.history === "relaxed" && lifting) add(stop, "لا سحب على الشعر المفرود كيميائياً، فقد يتقطع. اختاري لوناً بلا تفتيح.");
     if (a.history === "bleached" && lifting) add(care, "اعزلي الشعر المسحوب سابقاً، وفتّحي النمو الجديد فقط.", "order");
     if (a.history === "dyed" && lifting) add(care, "الصبغة لا تفتّح صبغة: تحتاجين مزيل لون أو سحباً متدرجاً.");
     if (a.elasticity === "mid" && lifting) add(care, "المطاطية متوسطة: قللي الهدف درجة أو درجتين وافحصي كل 5 دقائق.", "elasticity");
@@ -65,12 +65,11 @@
     }[level];
     let plan = null;
     if (level === "care" || level === "go") {
-      const noDev = a.elasticity === "gummy";
       const color = a.goal === "lift3" && a.history === "virgin";
       plan = {
-        developer: noDev ? "بلا أوكسجين" : !lifting ? "5–10 Vol (أو 20 لتغطية الشيب)" : fragile ? "10 Vol، و20 كحد أقصى" : "20 Vol كحد أقصى على الفروة",
-        check: noDev || !lifting ? (a.porosity === "high" ? "كل دقيقتين" : "كل 3–5 دقائق") : fragile ? "كل 5 دقائق" : "كل 5–10 دقائق",
-        method: noDev ? "ماسك لوني أو لون مباشر" : !lifting ? "صبغة نصف دائمة أو رنساج" : color ? "صبغة دائمة، أو سحب لطيف" : a.scalp === "sensitive" ? "فويل بعيد عن الفروة" : "سحب متدرج ثم رنساج",
+        developer: !lifting ? "5–10 Vol (أو 20 لتغطية الشيب)" : fragile ? "10 Vol، و20 كحد أقصى" : "20 Vol كحد أقصى على الفروة",
+        check: !lifting ? (a.porosity === "high" ? "كل دقيقتين" : "كل 3–5 دقائق") : fragile ? "كل 5 دقائق" : "كل 5–10 دقائق",
+        method: !lifting ? "صبغة نصف دائمة أو رنساج" : color ? "صبغة دائمة، أو سحب لطيف" : a.scalp === "sensitive" ? "فويل بعيد عن الفروة" : "سحب متدرج ثم رنساج",
         sessions: a.goal === "liftmax" ? "2–3 جلسات أو أكثر" : a.goal === "lift6" && (fragile || a.history === "dyed") ? "غالباً جلستان" : "جلسة واحدة غالباً"
       };
     }

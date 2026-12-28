@@ -64,6 +64,7 @@
     price: { fixed: 400, income: 800, hours: 100, service: 1.5, materials: 5, profit: 10 },
     practiceDone: [], // تمارين نجحت مرتين متتاليتين
     practiceWins: {}, // نجاحات متتالية لم تكتمل بعد
+    review: {}, // { "mod-1:0": { b: المرحلة 0–5، due: رقم اليوم } }
     checkpointSeed: {}, // محاولة جديدة = ترتيب خيارات جديد
     eyeSkill: "level",
     eye: {}, // { [skill]: { log: [1, 0, ...] آخر 10 إجابات، ok: أُتقنت } }
@@ -82,6 +83,11 @@
   };
 
   let state = loadState();
+  // من أجابت قبل إضافة المراجعة: أسئلتها تدخل المراجعة اليوم
+  Object.entries(state.checkpointAnswers).forEach(([id, ans]) => Object.entries(ans).forEach(([i, pick]) => {
+    const mod = CURRICULUM.modules.find((m) => m.id === id), q = mod && mod.checkpoint[i];
+    if (q && !state.review[id + ":" + i]) state.review[id + ":" + i] = { b: pick === q.correctIndex ? 1 : 0, due: 0 };
+  }));
 
   function loadState() {
     try {
@@ -89,7 +95,7 @@
       if (!raw) return structuredCloneSafe(defaultState);
       const parsed = JSON.parse(raw);
       const validLabTabs = ["whatif", "eye", "diagnosis", "quantity", "multizone", "simulator", "levels", "wheel", "decoder"];
-      const validViews = ["curriculum", "gallery", "lab", "clinic", "exam"];
+      const validViews = ["curriculum", "gallery", "lab", "clinic", "review", "exam"];
       const sameTests = parsed.testVersion === TEST_VERSION; // تغيّرت الأسئلة: الإجابات القديمة لا تنطبق
       const moduleIds = CURRICULUM.modules.map((m) => m.id);
       const labTab = validLabTabs.includes(parsed.activeLabTab) ? parsed.activeLabTab : defaultState.activeLabTab;
@@ -104,6 +110,7 @@
         whatif: { ...defaultState.whatif, ...(parsed.whatif || {}) },
         practiceDone: Array.isArray(parsed.practiceDone) ? parsed.practiceDone : [],
         practiceWins: parsed.practiceWins || {},
+        review: sameTests ? parsed.review || {} : {},
         checkpointSeed: parsed.checkpointSeed || {},
         eye: parsed.eye || {},
         eyeSkill: EYE.skills.some((k) => k.id === parsed.eyeSkill) ? parsed.eyeSkill : defaultState.eyeSkill,
@@ -185,6 +192,9 @@
       renderClinic();
     } else if (viewName === "gallery") {
       renderGallery();
+    } else if (viewName === "review") {
+      rvPicked = null; rvKey = null; rvCount = 0;
+      renderReview();
     } else if (viewName === "exam") {
       renderExam();
     } else {
@@ -234,6 +244,10 @@
     const pctEl = document.getElementById("sidebar-progress-pct");
     const descEl = document.getElementById("sidebar-progress-desc");
     const ringEl = document.getElementById("sidebar-ring-fill");
+
+    updateReviewBadge();
+    const startBtn = document.getElementById("hero-start-btn"), next = nextModule();
+    if (startBtn) startBtn.textContent = !hasProgress() ? "ابدئي من الصفر ←" : completed === total ? "افتحي آخر درس ←" : `أكملي: الوحدة ${next.number} ←`;
 
     if (headerText) headerText.textContent = `${completed} / ${total}`;
     if (pctEl) pctEl.textContent = `${pct}%`;
@@ -522,6 +536,7 @@
     const cpLeft = mod.checkpoint.filter((q, i) => typeof modAnswers[i] !== "number").length;
     const cpWrong = mod.checkpoint.filter((q, i) => typeof modAnswers[i] === "number" && modAnswers[i] !== q.correctIndex).length;
 
+    const tryHtml = (x, label) => `<details class="try-it"><summary><b>${label}</b>${x.q}</summary><p>${x.a}</p></details>`;
     const renderSection = (sec) => {
       let html = `<section class="lesson-section"><h3>${escapeHtml(sec.heading)}</h3>${buildNewTermsHtml(sec.newTerms)}`;
       if (Array.isArray(sec.paragraphs)) {
@@ -543,6 +558,7 @@
             </table>
           </div>`;
       }
+      if (sec.cases) html += sec.cases.map((x) => tryHtml(x, "حلّي بنفسك")).join("");
       if (sec.callout) {
         html += `
           <div class="callout ${escapeHtml(sec.callout.type || "gold")}">
@@ -550,6 +566,7 @@
             <div>${sec.callout.text}</div>
           </div>`;
       }
+      if (sec.tryIt) html += tryHtml(sec.tryIt, "فكّري أولاً");
       html += `</section>`;
       return html;
     };
@@ -593,6 +610,7 @@
             <p>${isDone ? "" : `بقي ${cpWrong === 1 ? "سؤال واحد" : cpWrong + " أسئلة"} لم تصيبيه. راجعي الشرح، ثم أعيدي.`}</p>
             <button type="button" class="btn btn-primary" data-cp-retry="${mod.id}">أعيدي الأسئلة</button>
           </div>` : ""}
+        ${cpLeft === 0 && !cpWrong ? `<p class="tool-note">ستعود هذه الأسئلة في صفحة «المراجعة» بعد أيام، حتى لا تنسيها.</p>` : ""}
       </div>`;
 
     const widgets = (mod.interactiveWidget === "hair-anatomy" ? buildAnatomyWidgetHtml() : "") + (mod.interactiveWidget === "zone-mapper" ? buildZoneMapperWidgetHtml() : "") + (mod.interactiveWidget === "price" ? buildPriceHtml() : "");
@@ -1741,6 +1759,90 @@
     markTerms(grid.querySelectorAll(".clinic-card.open .clinic-card-body"));
   }
 
+  /* ==================== REVIEW: تكرار متباعد لأسئلة الدروس ==================== */
+  const RV_GAP = [0, 1, 3, 7, 14, 30], RV_SET = 10; // أيام الانتظار بعد كل مرحلة، وعدد أسئلة الجولة
+  const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); };
+  let rvKey = null, rvPicked = null, rvCount = 0, rvAsked = [];
+  const hasProgress = () => state.completedModules.length > 0 || Object.keys(state.checkpointAnswers).length > 0;
+  const nextModule = () => CURRICULUM.modules.find((m) => !state.completedModules.includes(m.id)) || CURRICULUM.modules[CURRICULUM.modules.length - 1];
+  const rvQuestion = (key) => { const [id, i] = key.split(":"), mod = CURRICULUM.modules.find((m) => m.id === id); return mod && mod.checkpoint[i] ? { mod, q: mod.checkpoint[i] } : null; };
+
+  /* أول إجابة في الدرس: الصحيح يعود غداً، والخطأ يعود اليوم. لا تُمحى علامة خطأ سابق. */
+  function noteAnswer(modId, qi, oi) {
+    const key = modId + ":" + qi, right = rvQuestion(key).q.correctIndex === oi, old = state.review[key];
+    if (!right) state.review[key] = { b: 0, due: today() };
+    else if (!old) state.review[key] = { b: 1, due: today() + 1 };
+  }
+  const dueKeys = () => Object.keys(state.review).filter((k) => state.review[k].due <= today() && rvQuestion(k));
+  function updateReviewBadge() {
+    const el = document.getElementById("review-badge"), n = dueKeys().length;
+    if (!el) return;
+    el.hidden = !n;
+    el.textContent = n > 99 ? "+99" : n;
+  }
+  function pickReview() {
+    const keys = dueKeys(), last = (k) => rvAsked.lastIndexOf(k);
+    keys.sort((a, b) => last(a) - last(b) || state.review[a].b - state.review[b].b || state.review[a].due - state.review[b].due);
+    rvKey = keys[0] || null;
+    rvPicked = null;
+  }
+
+  function renderReview() {
+    const box = document.getElementById("review-container"), sheet = document.getElementById("sheet-container");
+    if (!box) return;
+    updateReviewBadge();
+    if (!sheet.innerHTML) sheet.innerHTML = buildSheetHtml();
+    if (rvPicked === null && !rvKey) pickReview();
+    const left = dueKeys().length, total = Object.keys(state.review).length;
+    if (!total) {
+      box.innerHTML = `<div class="widget-card review-done"><h3>لا توجد أسئلة بعد</h3><p>أجيبي عن أسئلة أول درس، وستعود إليك هنا في الوقت المناسب.</p><div class="review-actions"><button type="button" class="btn btn-primary" data-module-id="${nextModule().id}">إلى الدرس ←</button></div></div>`;
+      return;
+    }
+    if (rvPicked === null && (!rvKey || (rvCount && rvCount % RV_SET === 0))) {
+      const soon = Math.min(...Object.keys(state.review).filter(rvQuestion).map((k) => state.review[k].due)) - today();
+      box.innerHTML = `<div class="widget-card review-done"><h3>${left ? "انتهت جولة اليوم" : "لا شيء للمراجعة الآن"}</h3><p>${left ? `بقي ${left} للمراجعة. عشرة أسئلة في اليوم تكفي.` : soon <= 1 ? "الموعد القادم غداً." : `الموعد القادم بعد ${soon} ${soon === 2 ? "يومين" : soon <= 10 ? "أيام" : "يوماً"}.`.replace("بعد 2 يومين", "بعد يومين")}</p><div class="review-actions">${left ? '<button type="button" class="btn btn-secondary" data-rv-more>جولة أخرى</button>' : ""}<button type="button" class="btn btn-primary" data-module-id="${nextModule().id}">إلى الدرس ←</button></div></div>`;
+      return;
+    }
+    const { mod, q } = rvQuestion(rvKey), done = rvPicked !== null, right = rvPicked === q.correctIndex;
+    box.innerHTML = `
+      <div class="widget-card">
+        <div class="review-top"><strong>سؤال ${(rvCount - (done ? 1 : 0)) % RV_SET + 1} في هذه الجولة</strong><span class="tool-note">من الوحدة ${mod.number}: ${escapeHtml(mod.title)}</span></div>
+        <div class="quiz-question-card">
+          <div class="quiz-question-text" id="rv-ask" tabindex="-1">${q.question}</div>
+          ${quizImage(q)}
+          <div class="quiz-options">
+            ${shuffledOrder(q.options.length, "rv" + rvKey + rvAsked.filter((k) => k === rvKey).length + today()).map((oi) => `<button type="button" class="quiz-option ${done ? (oi === q.correctIndex ? "correct" : oi === rvPicked ? "wrong" : "") : ""}" data-rv-opt="${oi}" ${done ? "disabled" : ""}>${q.options[oi]}</button>`).join("")}
+          </div>
+          ${done ? `<div class="quiz-explanation ${right ? "ok" : "err"}" role="status"><strong>${right ? "صحيح." : "ليس تماماً:"}</strong> ${q.explanation}</div>
+            <div class="review-actions"><button type="button" class="btn btn-primary" data-rv-next>التالي ←</button>${right ? "" : `<button type="button" class="btn btn-secondary" data-module-id="${mod.id}">افتحي الدرس</button>`}</div>` : ""}
+        </div>
+      </div>`;
+  }
+
+  /* ورقة العمل: تُبنى من جدول واحد هنا وتُطبع وحدها */
+  function buildSheetHtml() {
+    const L = [[4, "#95251d", "أحمر", "أخضر", "أكملي السحب إن سمحت الشعرة"], [5, "#b43f1c", "أحمر برتقالي", "أزرق مع أخضر", "بني بارد بدرجة 5"], [6, "#d0641d", "برتقالي", "أزرق", "6.1، والعنيد 6.11"], [7, "#e18f2b", "برتقالي أصفر", "أزرق مع بنفسجي", "7.12 أو 7.1"], [8, "#ecbb3f", "أصفر قوي", "بنفسجي", "8.2 أو 8.21"], [9, "#f3da70", "أصفر فاتح", "بنفسجي خفيف", "9.2 أو 9.21"], [10, "#f8efb4", "أصفر شاحب", "بنفسجي خفيف جداً", "10.2 مخفف"]];
+    const list = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    return `
+      <div class="sheet-bar"><h3>ورقة العمل</h3><button type="button" class="btn btn-primary" id="sheet-print-btn">طباعة الورقة / حفظ PDF</button></div>
+      <article class="work-sheet" id="work-sheet">
+        <h3 class="sheet-title">ورقة العمل: كل شيء في صفحة</h3>
+        <div class="sheet-grid">
+          <section class="sheet-wide"><h4>ماذا أرى بعد السحب؟ وماذا أختار؟</h4>
+            <table><thead><tr><th>الدرجة</th><th>اللون الظاهر</th><th>يعدّله</th><th>مثال (نظام النقطة)</th></tr></thead>
+            <tbody>${L.map(([n, c, see, fix, ex]) => `<tr><td><strong>${n}</strong></td><td><span class="sheet-dot" style="background:${c}"></span>${see}</td><td>${fix}</td><td>${ex}</td></tr>`).join("")}</tbody></table></section>
+          <section><h4>أي أوكسجين؟</h4>
+            <table><tbody><tr><td><strong><bdi dir="ltr">5–10 Vol</bdi></strong></td><td>رنساج وتغميق</td></tr><tr><td><strong><bdi dir="ltr">20 Vol</bdi></strong></td><td>صبغة دائمة، وشيب، وبودرة</td></tr><tr><td><strong><bdi dir="ltr">30 Vol</bdi></strong></td><td>تفتيح شعر بكر بالصبغة، للخبيرة</td></tr><tr><td><strong><bdi dir="ltr">40 Vol</bdi></strong></td><td>لا يُخلط مع البودرة أبداً</td></tr></tbody></table></section>
+          <section><h4>كم وزناً؟ (لكل 30 غ صبغة أو بودرة)</h4>
+            <table><tbody><tr><td><strong><bdi dir="ltr">1:1</bdi></strong></td><td>30 غ أوكسجين</td></tr><tr><td><strong><bdi dir="ltr">1:1.5</bdi></strong></td><td>45 غ أوكسجين</td></tr><tr><td><strong><bdi dir="ltr">1:2</bdi></strong></td><td>60 غ أوكسجين</td></tr><tr><td><strong>الشيب</strong></td><td>نصف طبيعي <bdi dir="ltr">.0</bdi> + نصف اللون</td></tr></tbody></table></section>
+          <section><h4>أي طريق؟</h4>${list(["أغمق: صبغة. وبعد السحب بثلاث درجات أو أكثر: تعبئة أولاً.", "بكر، وأفتح بدرجة أو درجتين: صبغة مع <bdi dir='ltr'>20 Vol</bdi>.", "أفتح بثلاث أو أكثر: سحب، ثم رنساج.", "مصبوغ، وأريد أفتح: نخرج القديم أولاً."])}</section>
+          <section><h4>الأوقات (النشرة تقرر)</h4>${list(["البودرة: فحص كل 5 دقائق. والحد في نشرات كثيرة 50 دقيقة.", "الرنساج: 5–20 دقيقة. فحص كل 3 دقائق.", "الصبغة الدائمة: 30–45 دقيقة.", "شعر بكر وسحب: الجذور آخراً."])}</section>
+          <section><h4>قبل أن أخلط</h4>${list(["اختبار الحساسية: 48 ساعة، وسليم.", "الفروة سليمة، والعمر 16 أو أكثر.", "عرفت التاريخ: حناء، وفرد، وكيراتين.", "اختبار الخصلة نجح، والشعرة ترجع.", "قفازات، وشباك مفتوح، ومؤقت."])}</section>
+          <section class="sheet-stop"><h4>توقفي حالاً</h4>${list(["حرقان يزيد: أزيلي الخلطة، وماء جارٍ 20 دقيقة.", "خلطة في العين: ماء 20 دقيقة، ثم الطوارئ.", "شعرة تتمدد ولا ترجع: اشطفي كل شيء.", "فويل ساخن أو منتفخ: افتحيه واشطفيه.", "تورم في الشفتين أو ضيق نفس: الإسعاف."])}</section>
+        </div>
+      </article>`;
+  }
+
   /* ==================== EXAM & CERTIFICATE ==================== */
   /* يسحب أسئلة المحاولة: سؤال من كل وحدة، ثم 6 أسئلة سلامة و5 صور على الأقل، والجديد قبل المكرر */
   function drawExam() {
@@ -1941,7 +2043,7 @@
 
     // Hero buttons
     if (t.closest("#hero-start-btn")) {
-      state.activeModuleId = CURRICULUM.modules[0].id;
+      state.activeModuleId = nextModule().id;
       saveState();
       renderSidebar();
       renderLesson();
@@ -1960,8 +2062,10 @@
 
     // Reset progress
     if (t.closest("#reset-progress-btn")) {
+      if (!window.confirm("سيُمسح تقدّمك في الدروس والمراجعة. هل أنتِ متأكدة؟")) return;
       state.completedModules = [];
       state.checkpointAnswers = {};
+      state.review = {};
       saveState();
       renderSidebar();
       renderLesson();
@@ -2016,6 +2120,30 @@
       return;
     }
     if (t.closest("[data-eye-ruler]")) { eyeRuler = !eyeRuler; renderEye(); document.querySelector("[data-eye-ruler]").focus({ preventScroll: true }); return; }
+
+    // Review
+    const rvOpt = t.closest("[data-rv-opt]");
+    if (rvOpt && rvPicked === null) {
+      rvPicked = Number(rvOpt.dataset.rvOpt);
+      const rec = state.review[rvKey], right = rvQuestion(rvKey).q.correctIndex === rvPicked;
+      rec.b = right ? Math.min(rec.b + 1, RV_GAP.length - 1) : 0;
+      rec.due = today() + RV_GAP[rec.b];
+      rvCount++;
+      rvAsked.push(rvKey);
+      saveState();
+      renderReview();
+      document.querySelector("[data-rv-next]").focus({ preventScroll: true });
+      return;
+    }
+    if (t.closest("[data-rv-next]") || t.closest("[data-rv-more]")) {
+      if (t.closest("[data-rv-more]")) rvCount = 0;
+      pickReview();
+      renderReview();
+      const ask = document.getElementById("rv-ask");
+      if (ask) ask.focus({ preventScroll: true });
+      return;
+    }
+    if (t.closest("#sheet-print-btn")) { window.print(); return; }
 
     // Quick go-to view / lab
     const gotoViewBtn = t.closest("[data-goto-view]");
@@ -2104,6 +2232,7 @@
       if (!state.checkpointAnswers[modId]) state.checkpointAnswers[modId] = {};
       if (typeof state.checkpointAnswers[modId][qi] === "number") return; // أول إجابة هي المحسوبة
       state.checkpointAnswers[modId][qi] = oi;
+      noteAnswer(modId, qi, oi);
 
       const mod = CURRICULUM.modules.find((m) => m.id === modId);
       if (mod) {
