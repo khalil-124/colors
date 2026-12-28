@@ -262,6 +262,9 @@
     fill1: { colorAt: (t, u, r) => mix(LV[9], LV[10], r), frizz: 0.12 },
     fill2: { colorAt: flat("#b86a30", "#cf8a48") },
     fill3: { colorAt: (t, u, r) => mix(LV[4], LV[5], r) },
+    ash6_5: { colorAt: flat("#914426", "#ae5532") }, ash6_6: { colorAt: flat("#876955", "#a38069") }, ash6_7: { colorAt: flat("#7f6d59", "#99846d") }, ash6_8: { colorAt: flat("#747459", "#8d8d6d") }, ash6_9: { colorAt: flat("#7a6846", "#947f57") },
+    ash7_5: { colorAt: flat("#a8411f", "#c9512a") }, ash7_6: { colorAt: flat("#b16430", "#d37a3e") }, ash7_7: { colorAt: flat("#a3936b", "#c3b182") }, ash7_8: { colorAt: flat("#959d69", "#b3bc80") }, ash7_9: { colorAt: flat("#97987e", "#b5b698") },
+    ash8_5: { colorAt: flat("#af401d", "#d15028") }, ash8_6: { colorAt: flat("#c56423", "#eb7a2f") }, ash8_7: { colorAt: flat("#cb8c42", "#f1a853") }, ash8_8: { colorAt: flat("#acbf72", "#cee48a") }, ash8_9: { colorAt: flat("#adb68c", "#cfd9a8") },
     fillBad: { colorAt: flat("#6a6a4c", "#83815f"), frizz: 0.1 },
     healthy: { colorAt: lvLock(5), wave: 0.026 },
     porous: { colorAt: (t, u, r) => mix(LV[7], LV[9], r), frizz: 0.4, wave: 0.03 },
@@ -664,6 +667,9 @@
     return S(`${bowl(120, 42, 46, "#cfe0f3")}<rect x="32" y="122" width="${a}" height="30" fill="#7ea6d8"/><rect x="${32 + a}" y="122" width="${W - a}" height="30" fill="#efe2c8"/><rect x="32" y="122" width="${W}" height="30" fill="none" stroke="${INK}" stroke-width="2" rx="3"/>${Array.from({ length: Math.ceil(tot * 2) - 1 }, (_, i) => `<path d="M${32 + ((i + 1) * a) / 2} 152 v5" stroke="${INK}" stroke-width="1.5"/>`).join("")}<text x="120" y="174" text-anchor="middle" font-size="15" font-weight="800" fill="${INK}" direction="ltr">${lab}</text>`);
   };
 
+  /* الضوء الراجع من الشعر: الإطار المنقّط قبل الرنساج، والعمود الملوّن بعده */
+  const lightBars = (hair, dye, out, before, after) => S(`<rect x="14" y="12" width="54" height="34" rx="8" fill="${hair}"/><text x="82" y="35" text-anchor="middle" font-size="18" font-weight="800" fill="${INK}">+</text><circle cx="110" cy="29" r="16" fill="${dye}" stroke="#fff" stroke-width="2"/><text x="142" y="35" text-anchor="middle" font-size="18" font-weight="800" fill="${INK}">=</text><rect x="160" y="12" width="66" height="34" rx="8" fill="${out}"/><path d="M20 152 H220" stroke="${INK}" stroke-opacity=".4" stroke-width="1.5"/>${[["أحمر", "#c8413b"], ["أخضر", "#3f9a5c"], ["أزرق", "#3f6fb5"]].map(([t, c], i) => `<rect x="${34 + i * 64}" y="${152 - after[i]}" width="42" height="${after[i]}" rx="3" fill="${c}"/><rect x="${34 + i * 64}" y="${152 - before[i]}" width="42" height="${before[i]}" rx="3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${55 + i * 64}" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${t}</text>`).join("")}`);
+
   const CURL = (x) => `M${x} 12 ${Array.from({ length: 5 }, (_, i) => `q${i % 2 ? -56 : 56} 20 0 30`).join(" ")}`;
   const FIGS = {
     /* ===== الأساسيات ===== */
@@ -977,6 +983,58 @@
         [lock("grey90", "خصلة 90% شيب"), "80% فأكثر", "ثلثان طبيعي وثلث لون، والوقت كاملاً."],
         [lock("greyWrong", "خصلة شيب بتغطية شفافة"), "تغطية فاشلة", "لون انعكاسي وحده: الشيب يلمع كخيوط فاتحة."]
       ]
+    },
+    ashDose: {
+      cat: "basics", title: "الرقم الأول كمية اللون، و‎.11 كمية الأزرق",
+      panels: [
+        [shaft({ cortex: ["#d58a45", "#b06a2c"], inner: dots([[98, 30], [138, 62], [104, 96], [140, 128], [100, 156]], 7, "#7a5337") + dots([[136, 26], [100, 64], [136, 96], [106, 130]], 7, "#3a6ea5", 'stroke="#fff" stroke-width="1.5"') }), "7.1", "بني، ومعه أزرق عادي."],
+        [shaft({ cortex: ["#d58a45", "#b06a2c"], inner: dots([[98, 30], [138, 62], [104, 96], [140, 128], [100, 156]], 7, "#7a5337") + dots([[136, 26], [100, 64], [136, 96], [106, 130], [120, 46], [120, 80], [120, 113], [122, 148]], 7, "#3a6ea5", 'stroke="#fff" stroke-width="1.5"') }), "7.11", "البني نفسه، وأزرق أكثر."],
+        [shaft({ cortex: ["#d58a45", "#b06a2c"], inner: dots([[98, 24], [140, 40], [98, 78], [142, 78], [100, 112], [142, 112], [98, 150], [140, 156], [120, 62]], 8, "#6a452d") + dots([[118, 20], [100, 50], [122, 84], [120, 104], [104, 132], [138, 134], [120, 158], [140, 60]], 8, "#3a6ea5", 'stroke="#fff" stroke-width="1.5"') }), "6.11", "بني وأزرق أكثر، فالنتيجة أغمق."],
+        [shaft({ cortex: ["#d58a45", "#b06a2c"], inner: dots([[100, 44], [138, 104]], 5.5, "#9a7350") + dots([[136, 34], [102, 84], [134, 74], [108, 138]], 5.5, "#3a6ea5", 'stroke="#fff" stroke-width="1.5"') }), "8.11", "لون قليل. لا يكفي لبرتقالي قوي."]
+      ],
+      note: "عدد النقاط للشرح فقط. الشركات لا تنشر الكميات الحقيقية."
+    },
+    ashLight: {
+      cat: "basics", title: "ماذا يفعل الأزرق بالضوء؟",
+      panels: [
+        [lightBars("#d0641d", "#3a6ea5", "#876955", [92, 46, 18], [36, 30, 16]), "برتقالي + أزرق = بني", "الأزرق أخذ معظم الضوء الأحمر. تقاربت الأعمدة، فصار اللون هادئاً."],
+        [lightBars("#ecbb3f", "#3a6ea5", "#acbf72", [96, 80, 24], [42, 62, 20]), "أصفر + أزرق = أخضر", "أخذ الأحمر أيضاً، لكن الأصفر فيه أخضر كثير. صار الأخضر هو الأعلى."],
+        [lightBars("#ecbb3f", "#7a52a4", "#d3bf9d", [96, 80, 24], [58, 50, 23]), "أصفر + بنفسجي = بيج", "البنفسجي يأخذ من الأحمر والأخضر معاً، فيهدأ الأصفر ولا يسبق الأخضر."]
+      ],
+      note: "الإطار المنقّط: الضوء قبل الرنساج. العمود الملوّن: بعده. الأطوال للشرح، وليست قياساً."
+    },
+    ash611: {
+      cat: "basics", title: "6.11 فوق كل مرحلة سحب", cls: "fig-pairs",
+      panels: [
+        [`<div class="pair">${lock("ut5", "خصلة بلون أحمر برتقالي")}<i style="background:#41607f"></i>${lock("ash6_5", "الخصلة نفسها بعد 6.11")}</div>`, "درجة 5: أحمر برتقالي", "يغمق قليلاً، ويبقى دافئاً."],
+        [`<div class="pair">${lock("ut6", "خصلة بلون برتقالي")}<i style="background:#41607f"></i>${lock("ash6_6", "الخصلة نفسها بعد 6.11")}</div>`, "درجة 6: برتقالي ✓", "الأنسب: بني بارد."],
+        [`<div class="pair">${lock("ut7", "خصلة بلون برتقالي أصفر")}<i style="background:#41607f"></i>${lock("ash6_7", "الخصلة نفسها بعد 6.11")}</div>`, "درجة 7: برتقالي أصفر", "بارد وأغمق، مع خضرة خفيفة."],
+        [`<div class="pair bad">${lock("ut8", "خصلة بلون أصفر")}<i style="background:#41607f"></i>${lock("ash6_8", "الخصلة نفسها بعد 6.11")}</div>`, "درجة 8: أصفر", "غامق ومطفأ، ويميل إلى الأخضر."],
+        [`<div class="pair bad">${lock("ut9", "خصلة بلون أصفر فاتح")}<i style="background:#41607f"></i>${lock("ash6_9", "الخصلة نفسها بعد 6.11")}</div>`, "درجة 9: أصفر فاتح", "باهت، ويبهت بسرعة. يحتاج تعبئة."]
+      ],
+      note: "الألوان محسوبة من قواعد المختبر، وليست صور شعر مصبوغ. أساس الرمادي هنا أزرق."
+    },
+    ash711: {
+      cat: "basics", title: "7.11 فوق كل مرحلة سحب", cls: "fig-pairs",
+      panels: [
+        [`<div class="pair">${lock("ut5", "خصلة بلون أحمر برتقالي")}<i style="background:#41607f"></i>${lock("ash7_5", "الخصلة نفسها بعد 7.11")}</div>`, "درجة 5: أحمر برتقالي", "أثر ضعيف."],
+        [`<div class="pair">${lock("ut6", "خصلة بلون برتقالي")}<i style="background:#41607f"></i>${lock("ash7_6", "الخصلة نفسها بعد 7.11")}</div>`, "درجة 6: برتقالي", "يخف البرتقالي، ولا يختفي."],
+        [`<div class="pair">${lock("ut7", "خصلة بلون برتقالي أصفر")}<i style="background:#41607f"></i>${lock("ash7_7", "الخصلة نفسها بعد 7.11")}</div>`, "درجة 7: برتقالي أصفر ✓", "الأنسب: بارد، مع خضرة خفيفة محتملة."],
+        [`<div class="pair bad">${lock("ut8", "خصلة بلون أصفر")}<i style="background:#41607f"></i>${lock("ash7_8", "الخصلة نفسها بعد 7.11")}</div>`, "درجة 8: أصفر", "أغمق، ويميل إلى الأخضر."],
+        [`<div class="pair bad">${lock("ut9", "خصلة بلون أصفر فاتح")}<i style="background:#41607f"></i>${lock("ash7_9", "الخصلة نفسها بعد 7.11")}</div>`, "درجة 9: أصفر فاتح", "رمادي مخضر."]
+      ],
+      note: "الألوان محسوبة من قواعد المختبر، وليست صور شعر مصبوغ. أساس الرمادي هنا أزرق."
+    },
+    ash811: {
+      cat: "basics", title: "8.11 فوق كل مرحلة سحب", cls: "fig-pairs",
+      panels: [
+        [`<div class="pair">${lock("ut5", "خصلة بلون أحمر برتقالي")}<i style="background:#41607f"></i>${lock("ash8_5", "الخصلة نفسها بعد 8.11")}</div>`, "درجة 5: أحمر برتقالي", "شبه لا شيء. الرنساج لا يفتّح."],
+        [`<div class="pair">${lock("ut6", "خصلة بلون برتقالي")}<i style="background:#41607f"></i>${lock("ash8_6", "الخصلة نفسها بعد 8.11")}</div>`, "درجة 6: برتقالي", "أثر ضعيف، ويبقى برتقالياً."],
+        [`<div class="pair">${lock("ut7", "خصلة بلون برتقالي أصفر")}<i style="background:#41607f"></i>${lock("ash8_7", "الخصلة نفسها بعد 8.11")}</div>`, "درجة 7: برتقالي أصفر", "يخف الدفء قليلاً."],
+        [`<div class="pair bad">${lock("ut8", "خصلة بلون أصفر")}<i style="background:#41607f"></i>${lock("ash8_8", "الخصلة نفسها بعد 8.11")}</div>`, "درجة 8: أصفر", "أخضر! هذا هو الفخ."],
+        [`<div class="pair bad">${lock("ut9", "خصلة بلون أصفر فاتح")}<i style="background:#41607f"></i>${lock("ash8_9", "الخصلة نفسها بعد 8.11")}</div>`, "درجة 9: أصفر فاتح", "رمادي مخضر."]
+      ],
+      note: "الألوان محسوبة من قواعد المختبر، وليست صور شعر مصبوغ. أساس الرمادي هنا أزرق."
     },
     filling: {
       cat: "hands", title: "لماذا نعبّئ قبل التغميق؟",

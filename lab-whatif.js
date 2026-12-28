@@ -26,6 +26,7 @@
   LAB.tones = {
     "0": { label: "طبيعي", pig: {} },
     "1": { label: "رمادي (أساسه أزرق)", pig: { B: 1 }, cool: true },
+    "11": { label: "رمادي مضاعف (أزرق أقوى)", pig: { B: 1.5 }, cool: true },
     "2": { label: "لؤلؤي (أساسه بنفسجي)", pig: { V: 1 }, cool: true },
     "21": { label: "لؤلؤي رمادي", pig: { V: 0.8, B: 0.25 }, cool: true },
     "12": { label: "رمادي لؤلؤي", pig: { B: 0.65, V: 0.4 }, cool: true },
@@ -42,10 +43,11 @@
     return p.map((x) => Math.min(255, x * k));
   }
 
-  /* يحسب اللون بعد أن يلغي الانعكاس الدفءَ المقابل له، ويعيد ما بقي من كل لون */
-  function blend(level, exposure, tone, power) {
-    const L = clamp(level, 1, 10), w = { R: 0, O: 0, Y: 0 }, t = { R: 0, O: 0, Y: 0, G: 0, B: 0, V: 0 };
-    Object.entries(WARM[L]).forEach(([k, v]) => { w[k] = v * exposure; });
+  /* يحسب اللون بعد أن يلغي الانعكاس الدفءَ المقابل له، ويعيد ما بقي من كل لون.
+     level: عمق النتيجة. warmLevel: درجة الشعر التي يأتي منها الدفء، لأن الدفء من الشعر لا من الصبغة. */
+  function blend(level, exposure, tone, power, warmLevel = level) {
+    const L = clamp(level, 1, 10), W = clamp(warmLevel, 1, 10), w = { R: 0, O: 0, Y: 0 }, t = { R: 0, O: 0, Y: 0, G: 0, B: 0, V: 0 };
+    Object.entries(WARM[W]).forEach(([k, v]) => { w[k] = v * exposure; });
     Object.entries((LAB.tones[tone] || LAB.tones["0"]).pig).forEach(([k, v]) => { t[k] = v * power; });
     const total = w.R + w.O + w.Y;
     const cancel = (cool, warm, rate) => { const c = Math.min(t[cool] * rate, w[warm]); w[warm] -= c; t[cool] -= c / rate; };
@@ -53,11 +55,16 @@
     // أزرق زائد فوق أصفر باقٍ = أخضر
     const g = Math.min(t.B, w.Y);
     t.B -= g; w.Y -= g; t.G += g * 1.25;
+    const hidden = Math.min(g * 1.25, 0.2); // أساس الصبغة البني يخفي الخضرة القليلة عن العين
     const left = w.R + w.O + w.Y;
-    let c = mix(LV[L], UT[L], total ? (left / total) * exposure : 0);
-    ["Y", "O", "R", "V", "B", "G"].forEach((k) => { if (t[k] > 0.02) c = mix(c, relight(PIG[k], luma(LV[L]) * 1.03), Math.min(1, t[k]) * FORCE[k]); });
+    let c = mix(LV[L], W === L ? UT[L] : relight(UT[W], luma(UT[L])), total ? (left / total) * exposure : 0);
+    ["Y", "O", "R", "V", "B", "G"].forEach((k) => { const v = k === "G" ? t.G - hidden : t[k]; if (v > 0.02) c = mix(c, relight(PIG[k], luma(LV[L]) * 1.03), Math.min(1, v) * FORCE[k]); });
     return { rgb: c, warm: left, green: t.G, cool: t.B + t.V, violet: t.V };
   }
+
+  /* رنساج فوق شعر مسحوب. الأغمق من الشعر يغطي جزءاً من الدفء، والأفتح منه فيه لون قليل فلا يكفي. */
+  const cover = (hair, dye) => Math.max(0.1, 1 - 0.2 * Math.max(0, hair - dye));
+  const reach = (hair, dye) => [1, 0.35, 0.12][Math.max(0, dye - hair)] || 0.05;
 
   /* لون الهدف «كما على كتالوج الألوان»: درجة + انعكاس بعد تعديل صحيح */
   LAB.shade = (level, tone) => toHex(blend(level, (LAB.tones[tone] || {}).cool ? 0 : 0.22, tone, 0.8).rgb);
@@ -83,6 +90,8 @@
   LAB.whatIfDefault = { hair: "bleached", level: 9, natural: 4, porosity: "mid", condition: "ok", product: "demi", dyeLevel: 9, tone: "1", dev: 10, time: "right" };
   LAB.whatIfPresets = [
     ["أزرق فوق أصفر", { hair: "bleached", level: 9, product: "demi", dyeLevel: 9, tone: "1", dev: 10 }],
+    ["‎.11 فوق برتقالي", { hair: "bleached", level: 6, product: "demi", dyeLevel: 6, tone: "11", dev: 10 }],
+    ["‎.11 فوق أصفر", { hair: "bleached", level: 8, product: "demi", dyeLevel: 8, tone: "11", dev: 10 }],
     ["بنفسجي فوق أصفر", { hair: "bleached", level: 9, product: "demi", dyeLevel: 9, tone: "2", dev: 10 }],
     ["صبغة فاتحة فوق صبغة غامقة", { hair: "dyed", level: 3, product: "permanent", dyeLevel: 8, tone: "0", dev: 30 }],
     ["بني بارد فوق بلاتيني", { hair: "bleached", level: 10, product: "demi", dyeLevel: 5, tone: "1", dev: 10 }],
@@ -182,7 +191,7 @@
       const raw = a.hair === "bleached";
       hold = temp ? 0.02 : 0.35;
       let c;
-      if (D < L) c = mix(before.rgb, blend(D, 0.1, a.tone, 1).rgb, p);
+      if (D < L) c = mix(before.rgb, blend(D, raw ? cover(L, D) : 0.1, a.tone, 1, L).rgb, p);
       else c = blend(L, raw ? 1 : 0.1, a.tone, p).rgb;
       if (a.hair === "henna") c = mix(before.rgb, c, 0.3);
       mid = end = c;
@@ -202,18 +211,23 @@
         title = "لون واضح يزول مع الغسيل"; result = `${LOOKNAME(Math.min(D, L))} ${T.label.split(" (")[0]}`;
         why.push(`على شعر فاتح يظهر اللون، ويبهت خلال ${life}.`);
         fix.push("تجربة جيدة قبل الالتزام بلون دائم.");
-        toneCheck(raw ? 1 : 0.1, L, p);
+        toneCheck(raw ? cover(L, D) : 0.1, raw ? Math.min(D, L) : L, p, L);
       }
       if (a.porosity === "high" && light) { warn.push("الشعر المسامي قد يحتفظ بأثر من اللون أطول من المتوقع."); hold = Math.max(hold, 0.3); }
       if (a.hair === "grey") why.push("الشيب يتلوّن تلويناً خفيفاً، ولا يتغطى.");
     }
 
     /* يراجع ما بقي بعد التعديل: أخضر أو دفء أو برودة زائدة */
-    function toneCheck(exposure, X, p) {
-      const r = blend(X, exposure, a.tone, p);
-      if (r.green > 0.6 && a.tone !== "7") {
+    function toneCheck(exposure, X, p, W = X) {
+      const r = blend(X, exposure, a.tone, p, W), blueTone = (T.pig.B || 0) >= 0.6;
+      if (blueTone && X < W && W >= 8 && r.green >= 0.38) {
+        status = "warn"; title = "أغمق ومطفأ، ويميل إلى الأخضر"; lesson = "mod-ash"; result = `درجة ${X} باردة مخضرّة`;
+        why.push(`الشعر عند درجة ${W} أصفر، والانعكاس ‎.${a.tone} أساسه أزرق. أزرق + أصفر = أخضر.`, `الدرجة ${X} أغمق من الشعر، فتغطي جزءاً من الأخضر ولا تلغيه.`);
+        fix.push("للأصفر استخدمي البنفسجي (.2) بدرجة الشعر نفسها.", "تريدين لوناً أغمق؟ اختاري انعكاساً فيه دفء قليل، وجرّبي على خصلة.");
+        next = { label: "جرّبي البنفسجي بدلاً منه ←", set: { tone: "2", dyeLevel: W } };
+      } else if (r.green > 0.6 && a.tone !== "7") {
         status = "bad"; title = "طلع أخضر!"; lesson = "mod-3"; result = `درجة ${X} مخضرّة`;
-        why.push(`الشعر عند درجة ${X} أصفر، والانعكاس ‎.${a.tone} أساسه أزرق. أزرق + أصفر = أخضر.`);
+        why.push(`الشعر عند درجة ${W} أصفر، والانعكاس ‎.${a.tone} أساسه أزرق. أزرق + أصفر = أخضر.`);
         fix.push("أضيفي لمسة حمراء خفيفة (وردي أو خوخي) لأن الأحمر يلغي الأخضر.", "المرة القادمة: للأصفر استخدمي البنفسجي (.2).");
         next = { label: "جرّبي البنفسجي بدلاً منه ←", set: { tone: "2" } };
       } else if (a.tone === "7" && r.green > 0.35 && X >= 6) {
@@ -221,15 +235,17 @@
         why.push("الأخضر يعدّل الأحمر فقط. هنا لا يوجد أحمر يلغيه، فبقي أخضر.");
         fix.push("استخدمي الأخضر في الدرجات 1–5 عندما يظهر احمرار.");
       } else if (exposure > 0.6 && !T.warm && r.warm > 0.45) {
-        status = "warn"; title = `بقي ${RAW[X]}`; lesson = "mod-3"; result = `درجة ${X} مع دفء واضح`;
-        const need = FIXTONE[X];
-        why.push(a.tone === "0" ? "الطبيعي لا يلغي الدفء، بل يخففه قليلاً." : a.time === "short" ? "الوقت القصير لم يكفِ ليكمل المعدّل عمله." : "هذا الانعكاس ليس مقابل اللون الظاهر على عجلة الألوان.");
+        status = "warn"; title = `بقي ${RAW[W]}`; lesson = "mod-3"; result = `درجة ${X} مع دفء واضح`;
+        const need = FIXTONE[W];
+        why.push(a.tone === "0" ? "الطبيعي لا يلغي الدفء، بل يخففه قليلاً." : a.time === "short" ? "الوقت القصير لم يكفِ ليكمل المعدّل عمله." : a.tone === need ? "كمية المعدّل أقل من الدفء الموجود." : "هذا الانعكاس ليس مقابل اللون الظاهر على عجلة الألوان.");
         fix.push(`المقابل الصحيح هنا: ‎.${need} ${LAB.tones[need].label}.`);
         if (a.tone !== need) next = { label: "جرّبي المعدّل الصحيح ←", set: { tone: need, time: "right" } };
       } else if (r.cool > 0.75 && X >= 8) {
         status = "warn"; title = r.violet > 0.4 ? "مسحة بنفسجية زائدة" : "رمادي مطفأ زيادة"; lesson = "mod-6"; result = `درجة ${X} باردة جداً`;
         why.push("كمية اللون البارد أكبر من الأصفر الموجود، فظهر البارد نفسه.");
         fix.push("غسلة أو غسلتان بشامبو منقّي تخففانه.", "راقبي كل دقيقتين، واشطفي قبل أن يغمق.");
+      } else if (blueTone && r.green > 0.3) {
+        warn.push("في الشعر قليل من الأصفر، والأزرق فوقه قد يعطي خضرة خفيفة. جرّبي على خصلة.");
       }
       return r;
     }
@@ -254,8 +270,10 @@
         return;
       }
       if (wanted > 0 && (demi || raw)) {
-        const r = blend(L, raw ? 1 : 0.12, a.tone, p); all(r.rgb);
-        status = "warn"; title = "تغيّر اللون، ولم يفتح"; result = `يبقى درجة ${L}`; lesson = "mod-6";
+        const r = blend(L, raw ? 1 : 0.12, a.tone, p * reach(L, D)); all(r.rgb);
+        const stillWarm = raw && !T.warm && r.warm > 0.45;
+        status = "warn"; title = stillWarm ? `لم يفتح، وبقي ${RAW[L]}` : "تغيّر اللون، ولم يفتح"; result = `يبقى درجة ${L}`; lesson = raw && T.cool ? "mod-ash" : "mod-6";
+        if (stillWarm) why.push(`صبغة درجة ${D} أفتح من الشعر، ولونها قليل، فلا يكفي لتهدئة دفء الدرجة ${L}.`);
         why.push(demi ? "النصف دائمة تضيف لوناً ولا ترفع الدرجة." : "الشعر المسحوب لم يبقَ فيه صباغ طبيعي كثير لتفتّحه الصبغة.", `الرقم ${D} على العلبة هدف، وليس وعداً.`);
         fix.push(`اختاري رقماً بدرجة الشعر الحالية (${L}) أو أغمق قليلاً.`, "تريدين أفتح؟ يلزم سحب لون إن كان الشعر سليماً.");
         next = { label: `جرّبي درجة ${L} ←`, set: { dyeLevel: L } };
@@ -280,7 +298,8 @@
       } else {
         // تلوين بنفس الدرجة أو أغمق
         const hollow = raw && wanted <= -3 && !T.warm;
-        const r = blend(D, raw && wanted > -3 ? (demi ? 1 : 0.85) : 0.1, a.tone, p); all(r.rgb);
+        const bare = (demi ? 1 : 0.85) * cover(L, D); // الدفء الباقي ظاهراً بعد التلوين
+        const r = blend(D, raw && wanted > -3 ? bare : 0.1, a.tone, p, L); all(r.rgb);
         result = `درجة ${D}: ${LOOKNAME(D)}`;
         title = wanted === 0 ? "لون موحّد ولامع" : "تغميق ناجح";
         why.push(wanted === 0 ? "الدرجة نفسها: نضيف الانعكاس فقط، وهذا ألطف عمل على الشعر." : "التغميق إضافة لون فقط، ولا يحتاج أوكسجين قوياً.");
@@ -294,9 +313,9 @@
         } else if (raw) {
           if (wanted <= -3) { title = "تعبئة دافئة: أساس صحيح للبني"; why.splice(0, why.length, "أعدتِ الدفء الذي أخذه السحب، والبني سيثبت فوقه."); fix.unshift("الخطوة التالية: البني المطلوب فوق هذه التعبئة."); lesson = "mod-6"; }
           else {
-            toneCheck(demi ? 1 : 0.85, D, p);
+            toneCheck(bare, D, p, L);
             if (status !== "good") { why.shift(); fix.shift(); } // لا نمدح نتيجة خاطئة
-            if (status === "good") { title = T.warm ? "لون دافئ مشرق" : "رنساج ناجح: اختفى الصفار"; if (!T.warm && D <= 7) title = blend(D, 1, a.tone, p).warm > 0.2 ? "تحسّن واضح: خفّ الدفء كثيراً" : "رنساج ناجح: اختفى الدفء المزعج"; why.unshift(T.warm ? "أضفتِ دفئاً فوق دفء، فزاد إشراقه." : "الانعكاس هو المقابل الصحيح للّون الظاهر، فألغاه."); lesson = "mod-3"; }
+            if (status === "good") { title = T.warm ? "لون دافئ مشرق" : "رنساج ناجح: اختفى الصفار"; if (!T.warm && D <= 7) title = r.warm > 0.2 ? "تحسّن واضح: خفّ الدفء كثيراً" : "رنساج ناجح: اختفى الدفء المزعج"; if (T.cool && (T.pig.B || 0) >= 0.6 && r.green > 0.3) title = `هدأ ${L >= 8 ? "الأصفر" : "البرتقالي"}، وقد تظهر خضرة خفيفة`; why.unshift(T.warm ? "أضفتِ دفئاً فوق دفء، فزاد إشراقه." : "الانعكاس هو المقابل الصحيح للّون الظاهر، فألغاه."); lesson = a.tone === "11" ? "mod-ash" : "mod-3"; }
           }
           if (a.dev >= 20) { warn.push(`أوكسجين ${a.dev} أقوى من اللازم فوق شعر مسحوب: 5–10 تكفي.`); if (a.dev >= 30) { broken = true; if (status === "good") status = "warn"; } }
         }
@@ -388,7 +407,8 @@
     return { system, level: Number(m[1]), primary, secondary, formatted: m[1] + LAB.codeSystems[system].sign + primary + secondary };
   };
   LAB.codeShade = function (c) {
-    const t = LAB.codeSystems[c.system].tones, rgb = (k) => { const h = LAB.shade(c.level, t[k].key); return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+    const t = LAB.codeSystems[c.system].tones, twice = (k) => (c.secondary === c.primary && LAB.tones[k + k] ? k + k : k); // 7.11 أقوى من 7.1
+    const rgb = (k) => { const h = LAB.shade(c.level, twice(t[k].key)); return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); };
     return toHex(c.secondary && c.secondary !== c.primary ? mix(rgb(c.primary), rgb(c.secondary), 0.3) : rgb(c.primary));
   };
 })();
