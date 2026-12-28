@@ -58,7 +58,7 @@
       <div class="header-actions">
         <div class="progress-badge" id="header-progress-badge" title="نسبة إتمام المنهج">
           <span class="progress-dot" aria-hidden="true"></span>
-          <span id="header-progress-text" dir="ltr">0 / 15</span>
+          <span id="header-progress-text" dir="ltr">0 / 16</span>
         </div>
         <button class="theme-toggle" id="theme-toggle-btn" type="button" aria-label="تبديل الوضع الداكن أو الفاتح" title="تبديل الإضاءة">
           <span class="theme-icon-light" aria-hidden="true">☾</span>
@@ -86,17 +86,17 @@
           </div>
           <div class="hero-stats">
             <div class="stat-item">
-              <strong><span data-count="modules">15</span> وحدة</strong>
+              <strong><span data-count="modules">16</span> وحدة</strong>
               <span>من الصفر إلى خطة التدريب</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong><span data-count="figures">37</span> لوحة مصوّرة</strong>
+              <strong><span data-count="figures">42</span> لوحة مصوّرة</strong>
               <span>كل لوحة تُكبَّر باللمس</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong><span data-count="tools">8</span> أدوات</strong>
+              <strong><span data-count="tools">9</span> أدوات</strong>
               <span>منها «شو بصير لو؟»</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
@@ -150,7 +150,7 @@
             <div class="sidebar-section">
               <div class="phase-label">
                 <span class="phase-badge basics">المرحلة 1</span>
-                <span>الأساسيات والفحص (ابدئي هنا)</span>
+                <span>الأساسيات والفحص والسلامة</span>
               </div>
               <ul class="module-list" id="module-list-basics"></ul>
             </div>
@@ -158,7 +158,7 @@
             <div class="sidebar-section">
               <div class="phase-label">
                 <span class="phase-badge app">المرحلة 2</span>
-                <span>التطبيق: التجهيز والسحب والصبغ</span>
+                <span>التطبيق، وخمس خدمات كاملة</span>
               </div>
               <ul class="module-list" id="module-list-app"></ul>
             </div>
@@ -182,9 +182,9 @@
     <section id="view-gallery" class="view" aria-labelledby="gallery-heading">
       <div class="section-header-card">
         <div>
-          <span class="eyebrow">كل الرسومات في مكان واحد</span>
+          <span class="eyebrow">كل الصور في مكان واحد</span>
           <h2 id="gallery-heading" class="section-title">الدليل المصوّر</h2>
-          <p class="section-subtitle">ارجعي إليه أثناء التدريب. اضغطي على أي رسم لتكبيره. الصور مرسومة أو مولّدة بالحاسوب للتوضيح وليست صوراً فوتوغرافية، والألوان تقريبية حسب شاشتك.</p>
+          <p class="section-subtitle">ارجعي إليه أثناء التدريب. اضغطي على أي صورة لتكبيرها. الصور الحقيقية تحتها اسم المصوّر، وما داخل الشعرة رسم توضيحي. الألوان تقريبية حسب شاشتك.</p>
         </div>
       </div>
       <div id="gallery-container"></div>
@@ -200,6 +200,7 @@
         </div>
         <div class="lab-subtabs" role="tablist" aria-label="أدوات المختبر التفاعلي">
           <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="whatif" type="button">شو بصير لو؟ ✦</button>
+          <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="eye" type="button">درّبي عينك</button>
           <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="diagnosis" type="button">مساعد التشخيص</button>
           <button class="subtab-btn" role="tab" aria-selected="false" data-lab-tab="quantity" type="button">حاسبة الكميات</button>
           <button class="subtab-btn active" role="tab" aria-selected="true" data-lab-tab="multizone" type="button">مخطّط الحالات المعقّدة</button>
@@ -212,6 +213,7 @@
 
       <!-- Lab Panels -->
       <div class="lab-panel" id="lab-panel-whatif" role="tabpanel"></div>
+      <div class="lab-panel" id="lab-panel-eye" role="tabpanel"></div>
       <div class="lab-panel" id="lab-panel-diagnosis" role="tabpanel"></div>
       <div class="lab-panel" id="lab-panel-quantity" role="tabpanel"></div>
       <div class="lab-panel active" id="lab-panel-multizone" role="tabpanel"></div>
@@ -255,7 +257,7 @@
         <div>
           <span class="eyebrow">التقييم النهائي الشامل</span>
           <h2 id="exam-heading" class="section-title">الاختبار العلمي والشهادة</h2>
-          <p class="section-subtitle"><span data-count="questions">24</span> سؤالاً من كل الوحدات. اجتيازكِ بنسبة <strong>80% فأكثر</strong> يمنحكِ شهادة إتمام قابلة للطباعة أو الحفظ كـ PDF. الشهادة لإتمام التعلّم الذاتي وليست رخصة مهنية.</p>
+          <p class="section-subtitle"><span data-count="questions">30</span> سؤالاً من كل الوحدات، منها أسئلة على الصور. النجاح من <strong>80%</strong> مع كل أسئلة السلامة، وتتغير الأسئلة بين المحاولات.</p>
         </div>
       </div>
 
@@ -286,11 +288,16 @@
   <!-- Scripts loaded in exact classic order (offline/file:// compatible) -->
   <script src="curriculum-data.js"></script>
   <script src="curriculum-practice.js"></script>
+  <script src="curriculum-services.js"></script>
+  <script src="curriculum-tests.js"></script>
+  <script src="photo-base.js"></script>
+  <script src="photos.js"></script>
+  <script src="visuals.js"></script>
   <script src="curriculum-start.js"></script>
   <script src="lab-data.js"></script>
   <script src="lab-tools.js"></script>
-  <script src="visuals.js"></script>
   <script src="lab-whatif.js"></script>
+  <script src="eye-trainer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

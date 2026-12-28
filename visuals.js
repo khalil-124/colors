@@ -1,8 +1,8 @@
 /* =====================================================================
-   أكاديمية علم ألوان الشعر — مكتبة الرسومات والصور المولّدة
-   1) محرك صور الشعر (Canvas): خصل، رؤوس بتقنيات التلوين، ومحاكاة مجهرية
+   أكاديمية علم ألوان الشعر — مكتبة الصور والرسومات
+   1) محرك صور الشعر: يلوّن صورة شعر حقيقية (photo-base.js) حسب الدرجة والتقنية، ويرسم ما لا صورة له
    2) رسومات SVG توضيحية مقسّمة إلى لوحات صغيرة تُقرأ بوضوح على الجوال
-   لا توجد ملفات صور خارجية: كل شيء يُرسم داخل المتصفح ويعمل بدون إنترنت.
+   الصور الحقيقية في مجلد images ومصادرها في photos.js، وكل شيء يعمل بدون إنترنت.
    ===================================================================== */
 (function () {
   "use strict";
@@ -312,20 +312,154 @@
     ctx.putImageData(img, 0, 0);
   }
 
+  /* ---------- تلوين صورة حقيقية ---------- */
+  const PHOTOS = window.PHOTOS || { credits: {}, map: {}, src: () => "" };
+  const BASE = {}; // head: {bg, mask, det, left, right, top, bot}، strand: {det}
+  const HW = 520, HH = 640, SW = 360, SH = 504;
+  function readBase(name, w, h, parts) {
+    return new Promise((done) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas"); c.width = w; c.height = h * parts.length;
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.drawImage(img, 0, 0, c.width, c.height);
+        const d = x.getImageData(0, 0, c.width, c.height).data, o = {};
+        parts.forEach((p, k) => { const a = new Uint8Array(w * h); for (let i = 0; i < a.length; i++) a[i] = d[(k * w * h + i) * 4]; o[p] = a; });
+        BASE[name] = o; done();
+      };
+      img.onerror = done;
+      img.src = window.PHOTO_BASE[name];
+    });
+  }
+  const ready = !window.PHOTO_BASE ? Promise.resolve() : Promise.all([readBase("head", HW, HH, ["bg", "mask", "det"]), readBase("strand", SW, SH, ["det"])]).then(() => {
+    const H = BASE.head;
+    if (!H) return;
+    // حدود الشعر في كل صف، منعّمة حتى لا تقفز الخصل عند الأطراف
+    const L = [], Rt = [];
+    H.top = -1;
+    for (let y = 0; y < HH; y++) {
+      let a = -1, b = -1;
+      for (let x = 0; x < HW; x++) if (H.mask[y * HW + x] > 127) { if (a < 0) a = x; b = x; }
+      if (a >= 0) { if (H.top < 0) H.top = y; H.bot = y; }
+      L.push(a); Rt.push(b);
+    }
+    const soft = (A) => A.map((_, y) => { let s = 0, n = 0; for (let k = -24; k <= 24; k++) { const v = A[clamp(y + k, H.top + 14, H.bot - 14)]; if (v >= 0) { s += v; n++; } } return s / n; });
+    H.left = soft(L); H.right = soft(Rt);
+    let sum = 0, n = 0;
+    for (let i = 0; i < H.bg.length; i++) if (H.mask[i] > 250) { sum += H.bg[i]; n++; }
+    H.mean = sum / n;
+    H.field = strandField(HW, HH, 118, 44, (x, y) => (x - H.left[y]) / Math.max(1, H.right[y] - H.left[y]), (i) => H.mask[i] > 20, H.det);
+    if (BASE.strand) BASE.strand.field = strandField(SW, SH, 230, 90, (x, y) => x / SW + 0.02 * Math.sin((y / SH) * 2.4 + (x / SW) * 5), () => true, BASE.strand.det);
+  });
+  /* رقم من 0 إلى 1 لكل بكسل، ثابت تقريباً على طول الشعرة: يحدد أي شعرة تأخذ أي لون.
+     موزّع بالتساوي، فنسبة 20% شيب تعني فعلاً نحو 20% من المساحة. */
+  function strandField(w, h, fine, wide, uAt, inside, det) {
+    const R = rng("strands"), G = new Float32Array(256 * 64), F = new Float32Array(w * h), hist = new Uint32Array(2048);
+    for (let i = 0; i < G.length; i++) G[i] = R();
+    const vn = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), a = x - xi, b = y - yi, fb = b * b * (3 - 2 * b), q = (i, j) => G[((j & 63) << 8) | (i & 255)];
+      return (q(xi, yi) * (1 - a) + q(xi + 1, yi) * a) * (1 - fb) + (q(xi, yi + 1) * (1 - a) + q(xi + 1, yi + 1) * a) * fb;
+    };
+    let total = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!inside(i)) continue;
+      const u = clamp(uAt(x, y), 0, 1), t = y / h;
+      // شعيرات الصورة نفسها: لمعان البكسل مقارنة بجيرانه يميناً ويساراً
+      let near = 0;
+      for (let k = -4; k <= 4; k++) near += det[y * w + clamp(x + k, 0, w - 1)];
+      const own = clamp(0.5 + (det[i] / (near / 9) - 1) * 2.2, 0, 1);
+      F[i] = clamp(0.42 * own + 0.36 * vn(u * fine, t * 5) + 0.22 * vn(u * wide + 40, t * 4 + 9), 0, 0.9999);
+      hist[(F[i] * 2048) | 0]++; total++;
+    }
+    const cdf = new Float32Array(2048);
+    for (let i = 0, c = 0; i < 2048; i++) { c += hist[i]; cdf[i] = c / total; }
+    for (let i = 0; i < F.length; i++) F[i] = cdf[(F[i] * 2048) | 0];
+    return F;
+  }
+  // لون نهائي = اللون المطلوب × ضوء الخصلة في الصورة الأصلية (k = 1 متوسط الإضاءة)
+  const lit = (c, k) => {
+    const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255, m = Math.pow(k, 0.92 - 0.5 * l);
+    // الظل في الشعر الفاتح أدفأ، واللمعة ترفع اللون نفسه قبل أن تميل للأبيض
+    if (m <= 1) { const w = (1 - m) * l; return [c[0] * m, c[1] * m * (1 - 0.24 * w), c[2] * m * (1 - 0.32 * w)]; }
+    const g = 1 + (m - 1) * 0.62, p = [Math.min(255, c[0] * g), Math.min(255, c[1] * g), Math.min(255, c[2] * g)];
+    return mix(p, [255, 246, 232], Math.min(0.42, (m - 1) * (0.1 + 0.42 * l)));
+  };
+  // متوسط قراءات متجاورة: الشعيرات تختلط بنعومة بلا خطوط حادة.
+  const SPREAD = [-0.27, -0.18, -0.09, 0, 0.09, 0.18, 0.27];
+  const softColor = (colorAt, t, s, r) => {
+    const o = [0, 0, 0];
+    for (const d of SPREAD) { const q = r + d, c = colorAt(t, s, q < 0 ? -q : q > 1 ? 2 - q : q); o[0] += c[0] / 7; o[1] += c[1] / 7; o[2] += c[2] / 7; }
+    return o;
+  };
+  const cells = (seed, n) => { const R = rng(seed), a = new Float32Array(n + 2); for (let i = 0; i < a.length; i++) a[i] = R(); return a; };
+
+  function photoHead(ctx, o) {
+    const B = BASE.head, im = ctx.createImageData(HW, HH), d = im.data, N = 150, cut = cells(o.seed + "c", N);
+    for (let y = 0; y < HH; y++) {
+      const l = B.left[y], w = Math.max(1, B.right[y] - l), ty = (y - B.top) / (B.bot - B.top);
+      for (let x = 0; x < HW; x++) {
+        const i = y * HW + x, j = i * 4, g = B.bg[i];
+        let a = B.mask[i] / 255, br = g * 0.985, bg = g * 0.955, bb = g * 0.915;
+        if (a > 0.004) {
+          const u = clamp((x - l) / w, 0, 1), s = u * 2 - 1, q = (u + 0.004 * Math.sin(y * 0.017 + u * 11)) * (N - 1), k0 = Math.max(0, Math.floor(q));
+          const t = clamp(ty - 0.05 * s * s, 0, 1);
+          if (o.broken) { const len = 0.66 + 0.36 * cut[k0]; if (ty > len) a *= 1 - smooth(len, len + 0.05, ty) * 0.92; }
+          // ضوء الصورة نفسها، مع نصيب من خريطة التفاصيل حتى لا تضيع الشعيرات في الظل
+          const k = Math.pow(Math.max(g, 26) / B.mean, 0.72) * Math.pow(B.det[i] / 107, 0.45) * 1.05;
+          const c = lit(softColor(o.colorAt, clamp(t + (B.field[i] - 0.5) * 0.03, 0, 1), s, B.field[i]), a > 0.98 ? k : Math.min(k, 1.15));
+          // خلف الشعر المتقصّف يظهر القميص الأبيض
+          if (B.mask[i] > 200) { br = 226; bg = 221; bb = 214; }
+          br += (c[0] - br) * a; bg += (c[1] - bg) * a; bb += (c[2] - bb) * a;
+        }
+        d[j] = br; d[j + 1] = bg; d[j + 2] = bb; d[j + 3] = 255;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    if (o.broken) {
+      const R = rng(o.seed + "f");
+      ctx.lineCap = "round";
+      for (let i = 0; i < 150; i++) {
+        const t0 = 0.35 + 0.5 * R(), y0 = B.top + (B.bot - B.top) * t0, s = R() * 2 - 1, yi = clamp(Math.round(y0), 0, HH - 1), x0 = (B.left[yi] + B.right[yi]) / 2 + s * (B.right[yi] - B.left[yi]) * 0.5, out = (R() - 0.5 + s * 0.6) * 46, len = 26 + R() * 60;
+        ctx.strokeStyle = css(o.colorAt(clamp(t0 + 0.1, 0, 1), s, R()), 0.9 + 0.25 * R(), 0.75);
+        ctx.lineWidth = 0.7 + R() * 0.7;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 + out * 0.2, y0 + len * 0.6, x0 + out, y0 + len); ctx.stroke();
+      }
+    }
+  }
+
+  function photoStrand(ctx, w, h, colorAt, seed) {
+    const B = BASE.strand, im = ctx.createImageData(w, h), d = im.data;
+    for (let y = 0; y < h; y++) {
+      const t = y / (h - 1), sy = Math.min(SH - 1, Math.round(t * (SH - 1))), sheen = 1 + 0.34 * Math.exp(-Math.pow((t - 0.3) / 0.13, 2)) + 0.14 * Math.exp(-Math.pow((t - 0.7) / 0.12, 2));
+      for (let x = 0; x < w; x++) {
+        const u = x / (w - 1), s = u * 2 - 1, j = (y * w + x) * 4;
+        const p = sy * SW + Math.round(u * (SW - 1)), r = B.field[p];
+        const c = lit(softColor(colorAt, clamp(t + (r - 0.5) * 0.03, 0, 1), s, r), Math.pow(B.det[p] / 107, 1.25) * sheen * (1.04 - 0.26 * s * s));
+        d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+
   const cache = {};
   function generate(spec) {
     if (cache[spec]) return cache[spec];
     const [type, name] = spec.split(":");
     const size = { head: [520, 640], look: [420, 517], lock: [300, 420], sem: [560, 370], fill: [240, 300] }[type];
     const c = document.createElement("canvas");
+    const P = BASE.head && BASE.strand; // الصورة الحقيقية جاهزة؟ وإلا نرسم
+    if (P && (type === "look" || type === "head")) { size[0] = HW; size[1] = HH; }
+    if (P && type === "lock") { size[0] = SW; size[1] = SH; }
     c.width = size[0]; c.height = size[1];
     const ctx = c.getContext("2d");
-    if (type === "head") drawHead(ctx, c.width, c.height, { colorAt: TECH[name], view: name === "moneypiece" ? "front" : "back", seed: "h-" + name });
+    if (type === "head" && P && name !== "moneypiece") photoHead(ctx, { colorAt: TECH[name], seed: "h-" + name });
+    else if (type === "head") drawHead(ctx, c.width, c.height, { colorAt: TECH[name], view: name === "moneypiece" ? "front" : "back", seed: "h-" + name });
     else if (type === "look") {
       // look:جذر.منتصف.طرف.لون الشيب.نسبة الشيب.تلف.حزام
       const q = name.split("."), A = hex(q[0]), B = hex(q[1]), C = hex(q[2]), G = hex(q[3]), gp = Number(q[4]) / 100, band = q[6] ? hex(q[6]) : null;
       const light = (c, r) => mix(mix(c, [0, 0, 0], 0.07), mix(c, [255, 255, 255], 0.1), r);
-      drawHead(ctx, c.width, c.height, {
+      (P ? (x, w, h, o) => photoHead(x, o) : drawHead)(ctx, c.width, c.height, {
         seed: "look", broken: q[5] === "1",
         colorAt: (t, s, r) => (r < gp ? light(G, r / gp) : light(mix(mix(A, band ? mix(band, B, smooth(0.27, 0.33, t + 0.04 * r)) : B, smooth(0.13, 0.2, t + 0.04 * r)), C, smooth(0.6, 0.88, t)), r))
       });
@@ -333,6 +467,7 @@
       const old = Object.keys(cache).filter((k) => k.startsWith("look:"));
       if (old.length > 40) delete cache[old[0]];
     }
+    else if (type === "lock" && P && name !== "gummy") photoStrand(ctx, c.width, c.height, LOCKS[name].colorAt, "l-" + name);
     else if (type === "lock") drawLock(ctx, c.width, c.height, Object.assign({ seed: "l-" + name }, LOCKS[name]));
     else if (type === "sem") drawSem(ctx, c.width, c.height, name);
     else if (type === "fill") {
@@ -341,14 +476,18 @@
       let m;
       while ((m = re.exec(name))) stops.push([m[2] ? parseFloat(m[2]) / 100 : null, hex("#" + m[1])]);
       stops.forEach((s, i) => { if (s[0] === null) s[0] = stops.length === 1 ? 0 : i / (stops.length - 1); });
-      drawFill(ctx, c.width, c.height, stops, name);
+      if (P) photoStrand(ctx, c.width, c.height, (t, s, r) => sampleStops(stops, clamp(t + (r - 0.5) * 0.09, 0, 1)), name);
+      else drawFill(ctx, c.width, c.height, stops, name);
     }
     return (cache[spec] = c.toDataURL("image/jpeg", 0.88));
   }
 
   /* تحويل عينات اللون المسطّحة إلى نسيج شعر، وتوليد الصور عند ظهورها على الشاشة */
-  let io = null;
+  let io = null, isReady = false;
   function paint(el) {
+    const real = el.dataset.gen && PHOTOS.src(el.dataset.gen);
+    if (real) { el.src = real; el.classList.add("ready"); return; }
+    if (!isReady) { ready.then(() => { isReady = true; paint(el); }); return; }
     if (el.dataset.gen) { el.src = generate(el.dataset.gen); el.classList.add("ready"); }
     else {
       const bg = el.dataset.swatch;
@@ -529,7 +668,7 @@
     /* ===== الأساسيات ===== */
     startZones: {
       cat: "start", title: "الشعرة لها ثلاث مناطق",
-      wide: S(`<rect width="480" height="46" fill="${SKIN}"/><path d="M0 46 H480" stroke="${SKIN2}" stroke-width="4"/>${strands(170, 46, 140, 78, "#4a3429", "#6b4a38", 18)}${strands(170, 124, 140, 92, "#7a5238", "#a07450", 18)}${strands(170, 216, 140, 66, "#b98c5e", "#dcb98c", 18)}<path d="M330 50 V120 M330 128 V212 M330 220 V280" stroke="${INK}" stroke-width="3"/>${num(356, 85, 1)}${num(356, 170, 2)}${num(356, 250, 3)}<path d="M120 52 q14 8 0 16 q-14 8 0 16 M100 52 q14 8 0 16 q-14 8 0 16" fill="none" stroke="${RED}" stroke-width="3" stroke-linecap="round"/>`, 480, 290),
+      cls: "fig-side", wide: `<div class="zone-photo">${img("look:#433026.#7a5238.#c79c68.#e9e6e1.0.0", "شعر من الخلف: جذور غامقة ومنتصف بني وأطراف فاتحة")}<b style="top:14%">1</b><b style="top:46%">2</b><b style="top:82%">3</b></div>`,
       legend: [["1", "الجذور", "أول 2 سم قرب الفروة. جديدة وسليمة، وحرارة الرأس تسرّع أي خلطة عليها."], ["2", "المنتصف", "الجزء الأطول. نبدأ به غالباً."], ["3", "الأطراف", "أقدم جزء. عمرها سنوات، فهي أجفّ وأضعف وتشرب اللون بسرعة."]]
     },
     startTwo: {
@@ -578,11 +717,13 @@
       ]
     },
     micro: {
-      cat: "basics", title: "سطح الشعرة تحت المجهر", note: "صور مولّدة بالحاسوب تحاكي شكل المجهر الإلكتروني، وليست صوراً فوتوغرافية.",
+      cat: "basics", title: "سطح الشعرة تحت المجهر", note: "الصور الثلاث الأولى حقيقية من مجهر إلكتروني. الأخيرتان رسم يوضّح التلف.", cls: "fig-sem",
       panels: [
-        [img("sem:healthy", "محاكاة مجهرية لشعرة سليمة بحراشف ملساء"), "سليمة", "حراشف مسطحة بحواف مرتبة: لمعان، وامتصاص منتظم للون."],
-        [img("sem:porous", "محاكاة مجهرية لشعرة مسامية بحراشف مرفوعة"), "مسامية", "حواف مرفوعة وفراغات: يدخل اللون بسرعة ويخرج بسرعة."],
-        [img("sem:severe", "محاكاة مجهرية لشعرة شديدة التلف"), "تلف شديد", "حراشف مفقودة وألياف القشرة مكشوفة: لا سحب بعد هذه المرحلة."]
+        [img("photo:sem-hair-wool", "صورة مجهر إلكتروني لشعرة إنسان وليفة صوف"), "شعرة إنسان وليفة صوف", "الكبيرة شعرة إنسان، والرفيعة فوقها صوف. الخطوط هي حواف الحراشف."],
+        [img("photo:sem-surface", "صورة مجهر إلكتروني لسطح شعرة"), "سطح شعرة عن قرب", "سطح أملس تقريباً: يعكس الضوء ويمتص اللون بانتظام."],
+        [img("photo:sem-cut", "صورة مجهر إلكتروني لطرف شعرة مقصوص"), "طرف مقصوص", "مكان القص مكشوف بلا حراشف، لذلك الأطراف أضعف."],
+        [img("sem:porous", "رسم لشعرة مسامية بحراشف مرفوعة"), "رسم: مسامية", "حواف مرفوعة وفراغات: يدخل اللون بسرعة ويخرج بسرعة."],
+        [img("sem:severe", "رسم لشعرة شديدة التلف"), "رسم: تلف شديد", "حراشف مفقودة وألياف القشرة مكشوفة: لا سحب بعد هذه المرحلة."]
       ]
     },
     bonds: {
@@ -680,7 +821,49 @@
       ]
     },
 
+    greyReal: {
+      cat: "exam", title: "الشيب في الحقيقة", cls: "fig-heads",
+      panels: [
+        [img("photo:grey-close", "شعر غامق فيه شيب موزّع"), "شيب موزّع", "الأبيض مختلط بالغامق. قدّري النسبة عند الجذور."],
+        [img("photo:grey-wiry", "شعيرات شيب خشنة"), "شيب خشن", "بعض الشيب أقسى ويأخذ اللون ببطء."],
+        [img("photo:grey-full", "شعر شائب بالكامل تقريباً من الخلف"), "شيب غالب", "يحتاج أساساً طبيعياً في الخلطة لتغطية كاملة."]
+      ]
+    },
+    toneReal: {
+      cat: "basics", title: "الانعكاس في شعر حقيقي", cls: "fig-heads", note: "الضوء يغيّر ما ترينه. قارني دائماً قرب شباك.",
+      panels: [
+        [img("photo:copper", "شعر نحاسي تحت الشمس"), "نحاسي", "دافئ جداً. الشمس تزيده لمعاناً."],
+        [img("photo:warm-brown", "شعر بني دافئ مموّج"), "بني دافئ", "لمعة نحاسية فوق أساس بني."],
+        [img("photo:balayage-long", "شعر بني بأطراف ذهبية"), "ذهبي", "دفء ناعم في الأطراف."],
+        [img("photo:rootshadow", "شعر بني رمادي بارد"), "رمادي بارد", "لا يظهر فيه أصفر أو برتقالي."],
+        [img("photo:vivid", "شعر بنفسجي وأزرق"), "ألوان جريئة", "غالباً صبغة مباشرة فوق شعر مسحوب."]
+      ]
+    },
     /* ===== الأدوات والتطبيق ===== */
+    toolsReal: {
+      cat: "hands", title: "الأدوات على الطاولة", cls: "fig-photos",
+      panels: [
+        [img("photo:bowls", "أوعية فيها خلطات ملونة وفرشاة"), "وعاء لكل خلطة", "ألوان منفصلة وفرشاة لكل وعاء."],
+        [img("photo:ring", "حلقة عينات شعر بدرجات مختلفة"), "حلقة العينات", "ضعي العينة قرب الجذور لتعرفي الدرجة."]
+      ]
+    },
+    workReal: {
+      cat: "hands", title: "من داخل الصالون", cls: "fig-photos",
+      panels: [
+        [img("photo:apply", "وضع خلطة بالفرشاة مع قفازات"), "الفرشاة والقفازات", "مشابك تعزل، وفرشاة تشبّع المقطع."],
+        [img("photo:foil-3", "شخصان يضعان الخلطة بقفازات زرقاء"), "شخصان لرأس كثيف", "أسرع، فيتقارب وقت البداية والنهاية."],
+        [img("photo:rinse", "شطف الشعر في مغسلة"), "الشطف", "ماء فاتر حتى يصير صافياً."]
+      ]
+    },
+    foilReal: {
+      cat: "hands", title: "الفويل في الصالون", cls: "fig-photos",
+      panels: [
+        [img("photo:foil-section", "وضع ورق الفويل تحت خصلة"), "1. الفويل تحت الخصلة", "ملاصق لبداية الخصلة، بلا شد."],
+        [img("photo:foil-4", "أخذ الخلطة بالفرشاة"), "2. خلطة على الفرشاة", "كمية كافية، بلا تقطير."],
+        [img("photo:foil-brush", "فرشاة ولوح وفويل"), "3. اللوح يسند الخصلة", "يساعد على تشبيع الطول."],
+        [img("photo:foil-full", "رأس مليء بأوراق الفويل من الخلف"), "4. رأس كامل", "صفوف مرتبة وأوراق متقاربة."]
+      ]
+    },
     tools: {
       cat: "hands", title: "عدّة العمل الأساسية", cls: "fig-tools",
       panels: [
@@ -755,7 +938,7 @@
       panels: [["V", "شكل V", "نمو طبيعي كلاسيكي.", "M80 60 L120 126 L160 60 V170 H80Z"], ["W", "شكل W", "الأكثر طبيعية: يخفي بداية التفتيح.", "M80 52 L100 116 L120 70 L140 116 L160 52 V170 H80Z"], ["D", "خط مائل", "لتأطير الوجه.", "M80 60 L160 124 V170 H80Z"]].map(([k, t, c, d]) => [S(`${strands(80, 8, 80, 162, "#5d4030", "#8a6049", 16)}<path d="${d}" fill="${BL}"/>`), t, c])
     },
     techniques: {
-      cat: "hands", title: "معرض تقنيات التلوين", note: "صور مولّدة بالحاسوب لتوضيح الفرق بين التقنيات، وليست صور زبونات.", cls: "fig-heads",
+      cat: "hands", title: "معرض تقنيات التلوين", note: "اخترنا صوراً يشبه شكلها كل تقنية. لا نعرف الخلطة التي استُخدمت فيها.", cls: "fig-heads",
       panels: [
         ["highlights", "هايلايتس كلاسيك", "خصل واضحة من الجذر بالفويل."],
         ["babylights", "بيبي لايتس", "خصل دقيقة كثيرة ومتقاربة."],
@@ -765,9 +948,9 @@
         ["rootmelt", "روت ملت", "ذوبان أطول بين الجذور والأطراف."],
         ["lowlights", "لولايتس", "خصل أغمق تعيد العمق للأشقر."],
         ["reverse", "ريفرس بلاياج", "إضافة ظلال داكنة لأشقر كامل."],
-        ["moneypiece", "موني بيس", "تفتيح إطار الوجه فقط."],
+        ["moneypiece", "موني بيس", "تفتيح إطار الوجه. هنا ناعم ومعه أطراف فاتحة."],
         ["global", "أشقر كامل", "لون واحد موحّد، وأعلى صيانة."]
-      ].map(([g, t, c]) => [img("head:" + g, `رأس مانيكان بتقنية ${t}`), t, c])
+      ].map(([g, t, c]) => [img("head:" + g, `شعر بشكل ${t}`), t, c])
     },
     mistakes: {
       cat: "hands", title: "أخطاء تعرفينها من النظرة الأولى", cls: "fig-heads",
@@ -799,8 +982,9 @@
       cat: "exam", title: "شكل الشعر يخبرك قبل الاختبار",
       panels: [
         [lock("healthy", "خصلة سليمة لامعة"), "سليم", "لمعان متصل وحركة واحدة."],
-        [lock("porous", "خصلة مسامية منتفشة"), "مسامي", "انتفاش وضوء متكسر، والأطراف أفتح."],
-        [lock("gummy", "خصلة شديدة التلف"), "منهك", "خيوط متفرقة رخوة: للعلاج فقط."]
+        [lock("porous", "شعر جاف متشابك"), "جاف وغالباً مسامي", "انتفاش وضوء متكسر، والأطراف أفتح."],
+        [img("photo:flyaway", "شعيرات متطايرة عن قرب"), "شعيرات متطايرة", "علامة جفاف أو كهرباء. افحصي المسامية قبل الخلط."],
+        [lock("gummy", "خصلة شديدة التلف"), "رسم: منهك", "خيوط متفرقة رخوة: للعلاج فقط."]
       ]
     },
     emergency: {
@@ -815,15 +999,36 @@
   };
   const TITLES_CAT = { start: "ابدئي من هنا", basics: "علم الشعر واللون", exam: "الفحص والتشخيص", hands: "الأدوات والتطبيق", safety: "السلامة والطوارئ" };
 
+  /* سطر المصدر: يُحسب من صور اللوحة نفسها */
+  function sourceLine(html) {
+    const specs = [...new Set((html.match(/data-gen="[^"]+"/g) || []).map((m) => m.slice(10, -1)))];
+    if (!specs.length) return "";
+    const real = [...new Set(specs.map((x) => PHOTOS.map[x]).filter(Boolean))];
+    const tinted = specs.some((x) => !PHOTOS.map[x] && !x.startsWith("sem:") && x !== "lock:gummy");
+    const groups = {};
+    real.map((k) => PHOTOS.credits[k]).forEach((c) => { const g = (groups[c.license] = groups[c.license] || {}); g[c.by] = g[c.by] || c.url; });
+    const by = Object.entries(groups).map(([lic, who]) => Object.entries(who).map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener" dir="ltr">${n}</a>`).join("، ") + ` — <bdi>${lic}</bdi>`);
+    return `<p class="fig-source">${tinted ? (real.length ? "بعض الصور لوّناها للشرح. " : "صورة شعر حقيقية، واللون معدّل للشرح. ") : ""}${by.length ? "تصوير: " + by.join(" · ") : ""}</p>`;
+  }
+
+  /* عدد الأعمدة حسب عدد الصور: واسع / متوسط / موبايل. الصف الناقص يتوسّط. */
+  const COLS = { 2: [2, 2, 1], 3: [3, 3, 1], 4: [4, 2, 1], 5: [5, 3, 1], 6: [3, 3, 1], 8: [8, 4, 4], 10: [5, 5, 2] };
+  function gridVars(n, cls) {
+    let [a, b, c] = COLS[n] || [4, 3, 2];
+    if (cls === "fig-heads" || cls === "fig-tools") c = 2;
+    if (cls === "fig-strip" && n === 10) { a = 10; b = 5; c = 5; }
+    return `--c:${a};--cm:${b};--cs:${c}`;
+  }
+
   function figure(id) {
     const f = FIGS[id];
     if (!f) { console.warn("figure not found:", id); return ""; }
     let body;
     if (f.html) body = f.html;
     else if (f.wide) body = `<div class="fig-wide" data-zoom tabindex="0" role="button" aria-label="تكبير: ${f.title}">${f.wide}</div><ol class="fig-legend">${f.legend.map(([n, t, d]) => `<li><b>${n}</b><div><strong>${t}</strong><span>${d}</span></div></li>`).join("")}</ol>`;
-    else body = `<div class="fig-grid ${f.cls || ""}">${f.panels.map(([art, t, c]) => `<div class="fig-panel"><div class="fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير: ${t}">${art}</div><strong>${t}</strong>${c ? `<span>${c}</span>` : ""}</div>`).join("")}</div>`;
-    return `<figure class="fig" id="fig-${id}"><figcaption>${f.title}</figcaption>${body}${f.note ? `<p class="fig-note">${f.note}</p>` : ""}</figure>`;
+    else body = `<div class="fig-grid ${f.cls || ""}" style="${gridVars(f.panels.length, f.cls)}">${f.panels.map(([art, t, c]) => `<div class="fig-panel"><div class="fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير: ${t}">${art}</div><strong>${t}</strong>${c ? `<span>${c}</span>` : ""}</div>`).join("")}</div>`;
+    return `<figure class="fig${f.wide && f.cls ? " " + f.cls : ""}" id="fig-${id}"><figcaption>${f.title}</figcaption>${body}${f.note ? `<p class="fig-note">${f.note}</p>` : ""}${sourceLine(body)}</figure>`;
   }
 
-  window.VISUALS = { colors: { LV, UT }, figure, hydrate, generate, ids: Object.keys(FIGS), meta: FIGS, categories: TITLES_CAT };
+  window.VISUALS = { photos: PHOTOS, colors: { LV, UT }, figure, hydrate, generate, ids: Object.keys(FIGS), meta: FIGS, categories: TITLES_CAT };
 })();

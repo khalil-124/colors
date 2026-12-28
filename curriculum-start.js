@@ -4,7 +4,7 @@
    2) قسم رموز الحروف والماركات داخل وحدة الأرقام
    3) terms: كل مصطلح يُشرح داخل الدرس عند أول ظهور له، ثم يُذكَّر به لاحقاً
    المكان (home, sec) يُحسب تلقائياً من نص الدروس بالترتيب، فلا يحتاج صيانة يدوية.
-   يُحمَّل بعد curriculum-practice.js
+   يُحمَّل بعد curriculum-services.js وcurriculum-tests.js وvisuals.js (نص الصور يدخل في حساب أول ظهور للكلمة)
    ===================================================================== */
 (function () {
   "use strict";
@@ -76,14 +76,10 @@
     ],
     quickLabLink: { tab: "whatif", title: "شوفي القصة تتحرك", desc: "اختاري شعراً ومنتجاً، وشاهدي النتيجة وسببها. جرّبي «بودرة سحب على شعر بكر» ثم أكملي بالرنساج." },
     goldenRules: ["الرقم الصغير غامق، والكبير فاتح.", "نضيف لوناً أو ننزع لوناً. لا يوجد عمل ثالث.", "البرتقالي والأصفر مراحل طبيعية، وليست أخطاء."],
-    commonMistakes: ["الظن أن الصبغة الفاتحة تفتّح أي شعر.", "اختيار الأوكسجين الأقوى لتوفير الوقت.", "البدء قبل اختبار الحساسية والخصلة."],
-    checkpoint: [
-      { question: "أي شعر أفتح؟", options: ["درجة 8", "درجة 5", "درجة 3", "كلها متساوية، لأن الرقم للّمعة فقط"], correctIndex: 0, explanation: "كلما كبر الرقم كان الشعر أفتح. 1 أسود، و10 أشقر فاتح جداً." },
-      { question: "شعر بني أصبح برتقالياً في منتصف السحب. ماذا يعني ذلك؟", options: ["الخلطة فاسدة ويجب رميها حالاً", "ظهر اللون الدافئ المخفي، وهذه مرحلة طبيعية", "الشعر احترق ويجب قصه كله", "وضعنا صبغة برتقالية بالخطأ"], correctIndex: 1, explanation: "هذا هو الأندرتون. يظهر أحمر ثم برتقالي ثم أصفر." },
-      { question: "على العلبة رقم 7.3 والانعكاس 3 يعني ذهبي. ما هذا اللون؟", options: ["بني غامق جداً مع لمعة رمادية باردة", "أسود", "أشقر متوسط بلمعة ذهبية", "أحمر"], correctIndex: 2, explanation: "7 هي الدرجة: أشقر متوسط. و3 هو الانعكاس: ذهبي." }
-    ]
+    commonMistakes: ["الظن أن الصبغة الفاتحة تفتّح أي شعر.", "اختيار الأوكسجين الأقوى لتوفير الوقت.", "البدء قبل اختبار الحساسية والخصلة."]
   });
-  DATA.modules.forEach((m, i) => { m.number = i + 1; });
+  DATA.modules.forEach((m, i) => { m.number = i + 1; m.checkpoint = (window.CURRICULUM_TESTS.checkpoints[m.id] || []); });
+  DATA.examBank = window.CURRICULUM_TESTS.exam;
 
   /* ==================== 2) رموز الحروف والماركات ==================== */
   Object.assign(DATA.sources, {
@@ -133,11 +129,6 @@
       callout: { type: "danger", title: "قاعدة قبل الشراء", text: "لا تنقلي رقماً من ماركة إلى أخرى. افتحي كتالوج الماركة نفسها، لأن الشركات تعدّل رموزها أيضاً، ثم اختبري خصلة." }
     }
   );
-  numbers.checkpoint.push({
-    question: "شعرك أصفر بعد السحب، وعندك رنساج من Wella. أي رقم فيه بنفسجي يعدّل الأصفر؟",
-    options: ["9/2 لأن الرقم 2 بنفسجي في كل الماركات", "9/6", "9/3", "9/4"], correctIndex: 1,
-    explanation: "عند Wella الرقم 6 بنفسجي، أما 2 فأخضر مات. لذلك نقرأ كتالوج الماركة نفسها دائماً."
-  });
   numbers.sources = ["lorealnum", "igoraconv", "codes"];
 
   /* ==================== 3) المصطلحات ==================== */
@@ -179,7 +170,7 @@
     T("ppd", "PPD", "Para-phenylenediamine", ["PPD"], "مادة في كثير من الصبغات الدائمة قد تسبب حساسية.", "الحناء السوداء للرسم قد تحتويها أيضاً.", ""),
     T("metallic", "الأملاح المعدنية", "Metallic salts", ["الأملاح المعدنية", "أملاح معدنية", "أملاحاً معدنية"], "معادن في بعض أنواع الحناء والصبغات التدريجية.", "مع الأوكسجين قد ترفع الحرارة وتتلف الشعر.", ""),
     T("foil", "الفويل", "Foil", ["فويل"], "ورق ألمنيوم نلف به الخصلة لنعزلها عن الباقي.", "يحفظ الرطوبة، فيستمر التفتيح داخله.", ""),
-    T("balayage", "البلاياج", "Balayage", ["بلاياج"], "رسم الخلطة باليد على الشعر بدون فويل غالباً.", "الجذور تبقى غامقة، فلا يظهر خط عند النمو.", "head:balayage"),
+    T("balayage", "البلاياج", "Balayage", ["بلاياج", "بلياج"], "رسم الخلطة باليد على الشعر بدون فويل غالباً.", "الجذور تبقى غامقة، فلا يظهر خط عند النمو.", "head:balayage"),
     T("saturation", "التشبيع", "Saturation", ["تشبيع"], "تغطية كل شعرة بالخلطة من الوجهين.", "ترين شعراً جافاً تحت الخلطة؟ ستظهر هناك بقعة.", "head:banding"),
     T("section", "المقطع", "Section", ["مقطع", "مقاطع"], "شريحة رقيقة من الشعر نعمل عليها كل مرة.", "إذا لم تري الخلطة من الوجهين، فالمقطع سميك.", ""),
     T("weave", "الحياكة", "Weave", ["حياكة"], "التقاط خصل صغيرة بذيل المشط: نأخذ واحدة ونترك واحدة.", "حياكة رفيعة تعطي خصلاً ناعمة.", "head:babylights"),
@@ -192,14 +183,12 @@
     T("rootmelt", "Root Melt", "إذابة الجذور", ["Root Melt"], "تدرّج ناعم من جذر غامق إلى طول فاتح.", "لا ترين أين ينتهي الغامق.", "head:rootmelt"),
     T("rootshadow", "Root Shadow", "ظل الجذور", ["Root Shadow"], "ظل غامق خفيف على أول 1–3 سم فقط.", "يجعل نمو الجذور أقل وضوحاً.", "head:rootshadow"),
     T("babylights", "Babylights", "خصل رفيعة جداً", ["Babylights", "بيبي لايتس"], "خصل فاتحة رفيعة ومتقاربة.", "تشبه شعر الأطفال تحت الشمس.", "head:babylights"),
-    T("teasylights", "Teasylights", "تمشيط عكسي وفويل", ["Teasylights"], "نمشّط الخصلة للخلف ثم نضعها في الفويل.", "التمشيط يخفي بداية التفتيح.", "head:balayage"),
+    T("teasylights", "Teasylights", "تمشيط عكسي وفويل", ["Teasylights", "تيزي لايتس"], "نمشّط الخصلة للخلف ثم نضعها في الفويل.", "التمشيط يخفي بداية التفتيح.", "head:balayage"),
     T("lowlights", "Lowlights", "خصل أغمق", ["Lowlights"], "خصل أغمق داخل شعر فاتح.", "تعيد العمق لأشقر صار بلون واحد.", "head:lowlights"),
     T("reverse", "Reverse Balayage", "بلاياج معكوس", ["Reverse Balayage"], "نرسم الغامق على شعر أشقر، لا الفاتح.", "مناسب لمن تعبت من صيانة الأشقر.", "head:reverse"),
     T("remover", "مزيل اللون", "Color Remover", ["مزيل لون", "Color Remover"], "يصغّر جزيئات الصبغة الصناعية لتخرج مع الغسيل.", "لا يعيد لونك الطبيعي، وغالباً يظهر تحته دفء.", ""),
     T("equalizer", "موحّد المسامية", "Porosity Equalizer", ["Porosity Equalizer"], "بخاخ يجعل الأطراف العطشى تشرب اللون مثل الباقي.", "يُرش قبل الرنساج.", "")
   ];
-
-  terms.find((t) => t.id === "cortex").first = "mod-1"; // تظهر في رسم التشريح قبل النص
 
   const HARAKAT = "[\\u064B-\\u0652]*";
   terms.forEach((t) => {
@@ -223,14 +212,18 @@
     });
     return best;
   }
+  const figText = (id) => (window.VISUALS ? window.VISUALS.figure(id).replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<p class="fig-source">[\s\S]*?<\/p>/g, "").replace(/<[^>]*>/g, " ، ") : "");
   const sectionText = (s) => {
-    const c = s.callout || {}, tb = s.table || { headers: [], rows: [] };
-    return [s.heading, ...(s.paragraphs || []), ...(s.bullets || []), ...tb.headers, ...tb.rows.map((r) => r.join(" ، ")), c.title, c.text].filter(Boolean).join(" ، ").replace(/<[^>]*>/g, "");
+    const c = s.callout || {}, tb = s.table || { headers: [], rows: [] }, v = s.service || {};
+    const service = [v.story, ...(v.mix || []).flat(), v.mixNote, ...(v.steps || []).flat(), v.extra, ...(v.stops || []), v.card];
+    return [s.heading, ...(s.paragraphs || []), ...(s.bullets || []), ...tb.headers, ...tb.rows.map((r) => r.join(" ، ")), c.title, c.text, ...(s.figures || []).map(figText), ...service].filter(Boolean).join(" ، ").replace(/<[^>]*>/g, "");
   };
   DATA.modules.forEach((m) => {
     m.sections.forEach((s, si) => {
-      const text = sectionText(s);
-      s.newTerms = terms.filter((t) => !t.home && (findTerm(t, text) || (t.first === m.id && si === 0))).sort((a, b) => (findTerm(a, text) || { i: 1e6 }).i - (findTerm(b, text) || { i: 1e6 }).i);
+      // القواعد والأخطاء والأسئلة تأتي بعد آخر قسم، فكلماتها الجديدة تُشرح فيه
+      const tail = si === m.sections.length - 1 ? [...m.goldenRules, ...m.commonMistakes, ...m.checkpoint.flatMap((q) => [q.question, ...q.options])].join(" ، ").replace(/<[^>]*>/g, "") : "";
+      const text = sectionText(s) + " ، " + tail;
+      s.newTerms = terms.filter((t) => !t.home && findTerm(t, text)).sort((a, b) => findTerm(a, text).i - findTerm(b, text).i);
       s.newTerms.forEach((t) => { t.home = m.id; t.sec = si; });
       terms.forEach((t) => { if (findTerm(t, text)) (m.usedTerms = m.usedTerms || new Set()).add(t); });
     });

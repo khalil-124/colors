@@ -17,6 +17,9 @@
   }
 
   const TERMS = CURRICULUM.terms || [];
+  const EYE = LAB.eye;
+  const TEST_VERSION = window.CURRICULUM_TESTS.version;
+  const EXAM_SIZE = 30, EXAM_PASS = 80;
 
   /* ==================== DEFAULT STATE ==================== */
   const defaultState = {
@@ -58,15 +61,22 @@
     },
     dx: LAB.dxDefault,
     mix: LAB.mixDefault,
-    practiceDone: [],
+    practiceDone: [], // تمارين نجحت مرتين متتاليتين
+    practiceWins: {}, // نجاحات متتالية لم تكتمل بعد
+    checkpointSeed: {}, // محاولة جديدة = ترتيب خيارات جديد
+    eyeSkill: "level",
+    eye: {}, // { [skill]: { log: [1, 0, ...] آخر 10 إجابات، ok: أُتقنت } }
     galleryCategory: "all",
     clinicCategory: "all",
     clinicQuery: "",
     openClinicIds: ["case-orange"],
     examAnswers: {},
     examSubmitted: false,
-    examVersion: CURRICULUM.examVersion || 1,
+    testVersion: TEST_VERSION,
     examSeed: 1,
+    examIds: [], // أسئلة هذه المحاولة
+    examSeen: [],
+    examPass: null, // { pct, date } أفضل محاولة ناجحة
     certificateName: ""
   };
 
@@ -77,9 +87,9 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return structuredCloneSafe(defaultState);
       const parsed = JSON.parse(raw);
-      const validLabTabs = ["whatif", "diagnosis", "quantity", "multizone", "simulator", "levels", "wheel", "decoder"];
+      const validLabTabs = ["whatif", "eye", "diagnosis", "quantity", "multizone", "simulator", "levels", "wheel", "decoder"];
       const validViews = ["curriculum", "gallery", "lab", "clinic", "exam"];
-      const sameExam = parsed.examVersion === CURRICULUM.examVersion;
+      const sameTests = parsed.testVersion === TEST_VERSION; // تغيّرت الأسئلة: الإجابات القديمة لا تنطبق
       const moduleIds = CURRICULUM.modules.map((m) => m.id);
       const labTab = validLabTabs.includes(parsed.activeLabTab) ? parsed.activeLabTab : defaultState.activeLabTab;
       return {
@@ -91,13 +101,20 @@
         mix: { ...defaultState.mix, ...(parsed.mix || {}) },
         whatif: { ...defaultState.whatif, ...(parsed.whatif || {}) },
         practiceDone: Array.isArray(parsed.practiceDone) ? parsed.practiceDone : [],
-        examVersion: CURRICULUM.examVersion,
-        examSubmitted: sameExam ? !!parsed.examSubmitted : false,
+        practiceWins: parsed.practiceWins || {},
+        checkpointSeed: parsed.checkpointSeed || {},
+        eye: parsed.eye || {},
+        eyeSkill: EYE.skills.some((k) => k.id === parsed.eyeSkill) ? parsed.eyeSkill : defaultState.eyeSkill,
+        testVersion: TEST_VERSION,
+        examSubmitted: sameTests ? !!parsed.examSubmitted : false,
+        examIds: sameTests && Array.isArray(parsed.examIds) ? parsed.examIds : [],
+        examSeen: sameTests && Array.isArray(parsed.examSeen) ? parsed.examSeen : [],
+        examPass: parsed.examPass || null,
         sim: { ...defaultState.sim, ...(parsed.sim || {}) },
         multizone: { ...defaultState.multizone, ...(parsed.multizone || {}) },
         decoder: { ...defaultState.decoder, ...(parsed.decoder || {}) },
-        checkpointAnswers: parsed.checkpointAnswers || {},
-        examAnswers: sameExam ? parsed.examAnswers || {} : {}, // أسئلة الاختبار تغيّرت: الإجابات القديمة لا تنطبق
+        checkpointAnswers: sameTests ? parsed.checkpointAnswers || {} : {},
+        examAnswers: sameTests ? parsed.examAnswers || {} : {},
         completedModules: Array.isArray(parsed.completedModules) ? parsed.completedModules.filter((id) => moduleIds.includes(id)) : [],
         openClinicIds: Array.isArray(parsed.openClinicIds) ? parsed.openClinicIds : ["case-orange"]
       };
@@ -190,6 +207,7 @@
     });
 
     if (tabName === "whatif") renderWhatIf();
+    if (tabName === "eye") renderEye();
     if (tabName === "diagnosis") renderDiagnosis();
     if (tabName === "quantity") renderQuantity();
     if (tabName === "multizone") renderMultiZonePlanner();
@@ -253,24 +271,24 @@
   /* ==================== MODULE 1 INTERACTIVE WIDGETS ==================== */
   const ANATOMY_INFO = {
     cuticle: {
-      title: "الحراشف الخارجية (Cuticle)",
-      role: "الدرع الواقي للشعرة — تشكّل نحو 10–15% من كتلتها.",
-      detail: "تتكوّن من خلايا مسطحة متداخلة تشبه قشور السمك أو ألواح السقف. عندما تكون مسطّحة ومغلقة (وسط حمضي) تعكس الضوء فتلمع الشعرة وتحبس الصبغة. المواد القلوية تفتحها للسماح بدخول الأوكسجين وسحب اللون."
+      title: "الحراشف (Cuticle)",
+      role: "الغلاف الخارجي الذي يحمي الشعرة.",
+      detail: "صفائح رقيقة فوق بعضها، مثل قرميد السقف. عندما تنطبق يلمع الشعر ويبقى اللون في الداخل. المنتج القلوي يرفعها ليدخل اللون."
     },
     cortex: {
-      title: "القشرة الوسطى (Cortex)",
-      role: "قلب علم الألوان — تشكّل نحو 80% من كتلة الشعرة.",
-      detail: "هنا يعيش <strong>الميلانين الطبيعي</strong> (الإيوميلانين والفيوميلانين) وهنا تتواجد روابط <strong>ثنائي الكبريتيد</strong> القوية. كل عمليات تفتيح الميلانين وتثبيت الصبغة الدائمة تحدث داخل هذه الطبقة!"
+      title: "القشرة (Cortex)",
+      role: "معظم الشعرة، وفيها لونها وقوتها.",
+      detail: "هنا حبيبات اللون الطبيعي، وهنا يعمل السحب والصبغة الدائمة. لا علاقة لها بقشرة الرأس."
     },
     medulla: {
-      title: "النخاع الداخلي (Medulla)",
-      role: "المركز الداخلي الدقيق — قد يغيب في الشعر الناعم جداً.",
-      detail: "قناة مركزية إسفنجية لا تحتوي على صبغة مؤثرة على لون الصبغ وغالباً لا تشارك في التفاعل الكيميائي للصبغة، لكن وجودها أكثر وضوحاً في الشعر الخشن والسميك."
+      title: "النخاع (Medulla)",
+      role: "قناة رفيعة في الوسط، وقد لا توجد في الشعر الرفيع.",
+      detail: "لا تؤثر كثيراً في الصبغ، فلا تشغلي بالك بها."
     },
     bonds: {
-      title: "روابط ثنائي الكبريتيد (Disulfide Bonds)",
-      role: "الأعمدة الهيكلية الأقوى داخل القشرة.",
-      detail: "روابط كبريتية دائمة تمنح الشعرة مرونتها وقوتها. لا تتأثر بالماء العادي، لكن الإفراط في سحب اللون يكسّرها فتصبح الشعرة مطاطية كالعلكة وقابلة للتقطّع. منتجات Bond Builders قد تحسّن الملمس، لكنها لا تعيد الروابط كما كانت."
+      title: "الروابط القوية (Disulfide Bonds)",
+      role: "ما يمسك الشعرة من الداخل.",
+      detail: "الماء لا يكسرها، لكن السحب الزائد يكسرها، فتتمدد الشعرة المبلولة كالعلكة وتنقطع. منتجات الروابط تحسّن الملمس، ولا تعيدها كما كانت."
     }
   };
 
@@ -281,7 +299,7 @@
       <div class="widget-card" id="widget-hair-anatomy">
         <div class="widget-header">
           <h4>تفاعل: تشريح الشعرة من الداخل</h4>
-          <span class="widget-hint">اضغطي على أي طبقة في الرسم أو الأزرار لاستكشاف دورها العلمي</span>
+          <span class="widget-hint">اضغطي على أي طبقة لتعرفي عملها</span>
         </div>
         <div class="anatomy-grid">
           <div class="anatomy-svg-box">
@@ -333,7 +351,7 @@
           </div>
           <div class="anatomy-info">
             <h5>${escapeHtml(info.title)}</h5>
-            <p><strong>الدور العلمي:</strong> ${escapeHtml(info.role)}</p>
+            <p><strong>عملها:</strong> ${escapeHtml(info.role)}</p>
             <p>${info.detail}</p>
           </div>
         </div>
@@ -499,6 +517,8 @@
     const nextMod = idx < CURRICULUM.modules.length - 1 ? CURRICULUM.modules[idx + 1] : null;
     const isDone = state.completedModules.includes(mod.id);
     const modAnswers = state.checkpointAnswers[mod.id] || {};
+    const cpLeft = mod.checkpoint.filter((q, i) => typeof modAnswers[i] !== "number").length;
+    const cpWrong = mod.checkpoint.filter((q, i) => typeof modAnswers[i] === "number" && modAnswers[i] !== q.correctIndex).length;
 
     const renderSection = (sec) => {
       let html = `<section class="lesson-section"><h3>${escapeHtml(sec.heading)}</h3>${buildNewTermsHtml(sec.newTerms)}`;
@@ -509,6 +529,7 @@
         html += `<ul class="lesson-bullets">${sec.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>`;
       }
       if (Array.isArray(sec.figures)) html += sec.figures.map((id) => VIS.figure(id)).join("");
+      if (sec.service) html += buildServiceHtml(sec.service);
       if (sec.table) {
         html += `
           <div class="table-wrap">
@@ -536,7 +557,7 @@
         <div class="checkpoint-header">
           <h3>اختبار فهم سريع للوحدة (${mod.checkpoint.length} أسئلة)</h3>
           <span class="tag ${isDone ? "tag-success" : "tag-gold"}">
-            ${isDone ? "✓ الوحدة مكتملة" : "أجيبي بشكل صحيح لإكمال الوحدة"}
+            ${isDone ? "✓ الوحدة مكتملة" : "كلها صحيحة = وحدة مكتملة"}
           </span>
         </div>
         ${mod.checkpoint.map((q, qi) => {
@@ -546,25 +567,33 @@
           return `
             <div class="quiz-question-card">
               <div class="quiz-question-text">${qi + 1}. ${q.question}</div>
+              ${quizImage(q)}
               <div class="quiz-options">
-                ${shuffledOrder(q.options.length, mod.id + qi).map((oi) => {
+                ${shuffledOrder(q.options.length, mod.id + qi + "-" + (state.checkpointSeed[mod.id] || 0)).map((oi) => {
                   const opt = q.options[oi];
                   let cls = "";
                   if (answered) {
                     if (oi === q.correctIndex) cls = "correct";
                     else if (oi === picked) cls = "wrong";
                   }
-                  return `<button type="button" class="quiz-option ${cls}" data-cp-mod="${mod.id}" data-cp-q="${qi}" data-cp-opt="${oi}">${opt}</button>`;
+                  return `<button type="button" class="quiz-option ${cls}" data-cp-mod="${mod.id}" data-cp-q="${qi}" data-cp-opt="${oi}" ${answered ? "disabled" : ""}>${opt}</button>`;
                 }).join("")}
               </div>
               ${answered ? `
                 <div class="quiz-explanation ${isCorrect ? "ok" : "err"}">
-                  <strong>${isCorrect ? "إجابة علمية ممتازة!" : "ليس تماماً — راجعي الفكرة:"}</strong>
+                  <strong>${isCorrect ? "صحيح." : "ليس تماماً:"}</strong>
                   ${q.explanation}
                 </div>` : ""}
             </div>`;
         }).join("")}
+        ${cpLeft === 0 && cpWrong ? `
+          <div class="cp-retry">
+            <p>${isDone ? "" : `بقي ${cpWrong === 1 ? "سؤال واحد" : cpWrong + " أسئلة"} لم تصيبيه. راجعي الشرح، ثم أعيدي.`}</p>
+            <button type="button" class="btn btn-primary" data-cp-retry="${mod.id}">أعيدي الأسئلة</button>
+          </div>` : ""}
       </div>`;
+
+    const widgets = (mod.interactiveWidget === "hair-anatomy" ? buildAnatomyWidgetHtml() : "") + (mod.interactiveWidget === "zone-mapper" ? buildZoneMapperWidgetHtml() : "");
 
     container.innerHTML = `
       <header class="lesson-header">
@@ -587,23 +616,20 @@
 
       ${buildRecallHtml(mod)}
 
-      ${mod.interactiveWidget === "hair-anatomy" ? buildAnatomyWidgetHtml() : ""}
-      ${mod.interactiveWidget === "zone-mapper" ? buildZoneMapperWidgetHtml() : ""}
-
-      ${mod.sections.map(renderSection).join("")}
+      ${mod.sections.map((sec, i) => renderSection(sec) + (i === 0 ? widgets : "")).join("")}
 
       ${mod.practice ? buildPracticeHtml(mod) : ""}
 
       ${mod.secondaryWidget === "ph-scale" ? buildPhWidgetHtml() : ""}
 
-      ${mod.quickLabLink ? `
+      ${[].concat(mod.quickLabLink || []).map((l) => `
         <div class="quick-lab-cta">
           <div>
-            <strong>${escapeHtml(mod.quickLabLink.title)}</strong>
-            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:0.2rem;">${escapeHtml(mod.quickLabLink.desc)}</div>
+            <strong>${escapeHtml(l.title)}</strong>
+            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:0.2rem;">${escapeHtml(l.desc)}</div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" data-goto-lab="${mod.quickLabLink.tab}">افتحي الأداة التفاعلية ←</button>
-        </div>` : ""}
+          <button type="button" class="btn btn-primary btn-sm" data-goto-lab="${l.tab}">افتحي الأداة التفاعلية ←</button>
+        </div>`).join("")}
 
       <div class="two-col-cards">
         <div class="summary-card golden">
@@ -627,9 +653,6 @@
           ${prevMod ? `<button type="button" class="btn btn-secondary" data-module-id="${prevMod.id}">→ السابقة: ${escapeHtml(prevMod.title)}</button>` : ""}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:0.6rem;">
-          <button type="button" class="btn ${isDone ? "btn-success" : "btn-secondary"}" id="toggle-complete-btn" data-mod-id="${mod.id}">
-            ${isDone ? "✓ مكتملة (انقري للإلغاء)" : "تحديد الوحدة كمكتملة"}
-          </button>
           ${nextMod
             ? `<button type="button" class="btn btn-primary" data-module-id="${nextMod.id}">التالية: ${escapeHtml(nextMod.title)} ←</button>`
             : `<button type="button" class="btn btn-primary" data-goto-view="exam">انتقلي للاختبار والشهادة ←</button>`}
@@ -637,6 +660,36 @@
       </div>
     `;
     markTerms(container.querySelectorAll(".lesson-section, .objectives-box, .summary-card"));
+  }
+
+  const quizImage = (q) => (q.img ? `<div class="quiz-img fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير صورة السؤال"><img data-gen="${q.img}" alt="صورة شعر للسؤال"></div>` : "");
+  const lookCard = (spec, title, sub) => `<figure class="look-card"><div class="fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير: ${escapeHtml(title)}"><img data-gen="${spec}" alt="${escapeHtml(title + ": " + sub)}"></div><figcaption><strong>${escapeHtml(title)}</strong><span>${escapeHtml(sub)}</span></figcaption></figure>`;
+
+  /* خدمة كاملة: القصة، والخلطة، والخطوات بالدقائق، وعلامات التوقف */
+  function buildServiceHtml(v) {
+    return `
+      <div class="service">
+        <div class="service-top">
+          <div class="look-row is-two">${lookCard(v.before[0], "قبل", v.before[1])}${lookCard(v.after[0], "الهدف", v.after[1])}</div>
+          <div>
+            <p>${v.story}</p>
+            <dl class="service-facts"><div><dt>المستوى</dt><dd>${v.level}</dd></div><div><dt>الوقت</dt><dd>${v.time}</dd></div><div><dt>تدرّبي قبلها على</dt><dd>${v.need} <button type="button" class="text-link-btn" data-module-id="mod-practice">دفتر التدريب</button></dd></div></dl>
+            <div class="service-mix">
+              <h4>الخلطة</h4>
+              <ul>${v.mix.map(([n, w]) => `<li><span>${n}</span><b>${w}</b></li>`).join("")}</ul>
+              <p><strong>النسبة ${v.ratio}.</strong> ${v.mixNote}</p>
+            </div>
+          </div>
+        </div>
+        <h4>الخطوات</h4>
+        <ol class="service-steps">
+          ${v.steps.map(([min, act, ok]) => `<li><b class="service-min">${/^\d/.test(min) ? "د " : ""}<span>${min}</span></b><div><p>${act}</p><p class="service-ok">${ok}</p></div></li>`).join("")}
+        </ol>
+        <p class="tool-note">«د» هي الدقيقة من بداية الجلسة، لمن تعمل بهدوء. تحت كل خطوة علامة العمل الصحيح.</p>
+        ${v.extra ? `<div class="callout info"><div>${v.extra}</div></div>` : ""}
+        <div class="callout danger"><span class="callout-title">توقفي إذا</span><ul class="service-stops">${v.stops.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+        <div class="service-card"><strong>مثال لما تكتبينه في البطاقة</strong><p>${v.card}</p></div>
+      </div>`;
   }
 
   /* ==================== TERMS: تُشرح عند أول ظهور ثم يُذكَّر بها ==================== */
@@ -812,7 +865,7 @@
             ${r.next ? `<button type="button" class="btn btn-primary" data-wi-next>${escapeHtml(r.next.label)}</button>` : ""}
             ${mod ? `<button type="button" class="btn btn-secondary" data-module-id="${mod.id}">الدرس: ${escapeHtml(mod.title)}</button>` : ""}
           </div>
-          <p class="tool-note">نموذج تعليمي مبسّط، والألوان تقريبية. الشعر الحقيقي يختلف، واختبار الخصلة هو الحكم.</p>
+          <p class="tool-note">الصورة لشعر حقيقي، ونحن نعدّل لونها حسب نموذج تعليمي مبسّط. شعرك قد يعطي نتيجة مختلفة، واختبار الخصلة هو الحكم.</p>
         </div>
       </div>`;
     markTerms(panel.querySelectorAll(".wi-explain"));
@@ -820,32 +873,87 @@
 
   /* ==================== PRACTICE PLAN & SOURCES ==================== */
   function buildPracticeHtml(mod) {
-    const done = mod.practice.filter((p) => state.practiceDone.includes(p.id)).length;
+    const isOn = (p) => state.practiceDone.includes(p.id);
+    const done = mod.practice.filter(isOn).length;
     return `
       <div class="widget-card" id="widget-practice">
         <div class="widget-header">
           <h4>دفتر التدريب: ${done} من ${mod.practice.length} تمريناً</h4>
-          <span class="widget-hint">علّمي التمرين بعد أن تحققي معيار النجاح. يُحفظ تقدمك على هذا الجهاز.</span>
+          <span class="widget-hint">بعد كل محاولة قارني عملك بمعيار النجاح، وكوني صريحة. التمرين يكتمل بنجاحين متتاليين، والفشل يعيد العدّ. يُحفظ على هذا الجهاز.</span>
         </div>
         <div class="practice-bar"><span style="width:${Math.round((done / mod.practice.length) * 100)}%"></span></div>
         <ol class="practice-list">
           ${mod.practice.map((p) => {
-            const on = state.practiceDone.includes(p.id);
+            const on = isOn(p), wins = on ? 2 : state.practiceWins[p.id] || 0;
             return `
               <li class="${on ? "done" : ""}">
-                <label>
-                  <input type="checkbox" data-practice="${p.id}" ${on ? "checked" : ""}>
-                  <span class="practice-body">
+                <div class="practice-item">
+                  <div class="practice-body">
                     <small>${escapeHtml(p.week)}</small>
                     <strong>${escapeHtml(p.title)}</strong>
                     <span>${escapeHtml(p.how)}</span>
                     <em>معيار النجاح: ${escapeHtml(p.pass)}</em>
-                  </span>
-                </label>
+                  </div>
+                  <div class="practice-act">
+                    <span class="practice-wins">${on ? "✓ أتقنتِه" : wins ? "نجاح واحد، بقي واحد" : "لم يبدأ العدّ"}</span>
+                    ${on
+                      ? `<button type="button" class="btn btn-secondary btn-sm" data-practice="${p.id}" data-try="0" aria-label="إعادة العدّ: ${escapeHtml(p.title)}">أعيدي العدّ</button>`
+                      : `<button type="button" class="btn btn-primary btn-sm" data-practice="${p.id}" data-try="1" aria-label="نجحت: ${escapeHtml(p.title)}">نجحت</button>
+                         ${wins ? `<button type="button" class="btn btn-secondary btn-sm" data-practice="${p.id}" data-try="0" aria-label="لم أنجح: ${escapeHtml(p.title)}">لم أنجح</button>` : ""}`}
+                  </div>
+                </div>
               </li>`;
           }).join("")}
         </ol>
       </div>`;
+  }
+
+  /* ==================== LAB: EYE TRAINER ==================== */
+  let eyeQ = null, eyePicked = null, eyeRuler = false;
+  const eyeRec = (id) => state.eye[id] || { log: [], ok: false };
+  const eyeDone = () => EYE.skills.filter((k) => eyeRec(k.id).ok).length;
+  function newEyeQuestion() {
+    const skill = EYE.skills.find((k) => k.id === state.eyeSkill), log = eyeRec(skill.id).log, last = eyeQ && eyeQ.key;
+    // أصعب بعد 4 إجابات صحيحة من آخر 5
+    const hard = log.length >= 5 && log.slice(-5).filter(Boolean).length >= 4;
+    for (let i = 0; i < 20; i++) { eyeQ = { ...skill.make(hard), skill: skill.id, hard }; if (eyeQ.key !== last) break; }
+    eyePicked = null;
+  }
+  function renderEye() {
+    const panel = document.getElementById("lab-panel-eye");
+    if (!panel) return;
+    if (!eyeQ || eyeQ.skill !== state.eyeSkill) newEyeQuestion();
+    const q = eyeQ, answered = eyePicked !== null, rec = eyeRec(q.skill), good = rec.log.filter(Boolean).length;
+    const right = q.options.find((o) => o.ok), mine = answered ? q.options[eyePicked] : null;
+    const cmp = answered && !mine.ok && mine.img ? [[right.img, "الصحيح", right.cap], [mine.img, "اختيارك", mine.cap]] : answered && q.result ? [[q.img, "قبل", "بعد السحب"], [q.result[0], "بعد", q.result[1]]] : [];
+    panel.innerHTML = `
+      <div class="tool-head">
+        <h3>درّبي عينك</h3>
+        <p>انظري، وقرّري، ثم اقرئي السبب. تتقنين المهارة عندما تصيبين ${EYE.pass} من آخر ${EYE.window}.</p>
+      </div>
+      <div class="eye-skills" role="group" aria-label="المهارات">
+        ${EYE.skills.map((k) => { const r = eyeRec(k.id); return `<button type="button" class="chip-btn ${k.id === q.skill ? "active" : ""}" data-eye-skill="${k.id}" aria-pressed="${k.id === q.skill}">${r.ok ? "✓ " : ""}${k.name}</button>`; }).join("")}
+      </div>
+      <div class="eye-grid">
+        <div class="eye-photo fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير الصورة"><img data-gen="${q.img}" alt="${q.alt}"></div>
+        <div>
+          <p class="eye-score"><span>آخر ${EYE.window}: <b>${good}</b> صحيحة من ${rec.log.length}${rec.ok ? " • أتقنتِها" : ""}</span>${q.hard ? `<span class="tag tag-plum">مستوى أصعب</span>` : ""}</p>
+          <h4 class="eye-ask" id="eye-ask" tabindex="-1">${q.ask}</h4>
+          ${q.facts ? `<dl class="eye-facts">${q.facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>` : ""}
+          <div class="quiz-options">
+            ${q.options.map((o, i) => `<button type="button" class="quiz-option ${answered ? (o.ok ? "correct" : i === eyePicked ? "wrong" : "") : ""}" data-eye-opt="${i}" ${answered ? "disabled" : ""}>${o.ltr ? `<bdi dir="ltr">${o.text}</bdi>` : o.text}</button>`).join("")}
+          </div>
+          <div aria-live="polite">
+          ${answered ? `
+            <div class="quiz-explanation ${mine.ok ? "ok" : "err"}"><strong>${mine.ok ? "صحيح." : "ليس هذا."}</strong> ${q.why}</div>
+            ${cmp.length ? `<div class="look-row is-two">${cmp.map(([a, b, c]) => lookCard(a, b, c)).join("")}</div>` : ""}
+            <button type="button" class="btn btn-primary" data-eye-next>الصورة التالية</button>` : ""}
+          </div>
+          ${q.ruler ? `<button type="button" class="text-link-btn" data-eye-ruler aria-expanded="${eyeRuler}">${eyeRuler ? "أخفي المسطرة" : "افتحي مسطرة الدرجات"}</button>
+            ${eyeRuler ? `<div class="eye-ruler" role="img" aria-label="مسطرة الدرجات">${EYE.ruler[q.ruler].map(([n, spec]) => `<span><img data-gen="${spec}" alt=""><b>${n}</b></span>`).join("")}</div>` : ""}` : ""}
+        </div>
+      </div>
+      <p class="tool-note">المحترفات يستعملن مسطرة ألوان أيضاً، فاستعمليها متى احتجتِ. ألوان الشاشات تختلف، لذلك أكملي التدريب على شعر حقيقي وكتالوج حقيقي.</p>`;
   }
 
   function buildSourcesHtml(mod) {
@@ -871,7 +979,20 @@
       ${cat === "words" ? buildWordsHtml() : ""}
       ${cats.filter(([k]) => cat === "all" || cat === k).map(([k, t]) => `
         <h3 class="gallery-heading">${t}</h3>
-        <div class="gallery-stack">${VIS.ids.filter((id) => VIS.meta[id].cat === k).map((id) => VIS.figure(id)).join("")}</div>`).join("")}`;
+        <div class="gallery-stack">${VIS.ids.filter((id) => VIS.meta[id].cat === k).map((id) => VIS.figure(id)).join("")}</div>`).join("")}
+      ${buildPhotoCredits()}`;
+  }
+
+  /* كل المصوّرين والرخص، ومنها الصورتان اللتان نغيّر لونهما في المختبر */
+  function buildPhotoCredits() {
+    const all = Object.values((VIS.photos || {}).credits || {});
+    if (!all.length) return "";
+    return `
+      <details class="photo-credits">
+        <summary>مصادر الصور ورخصها (${all.length})</summary>
+        <p>قصصنا الصور وصغّرناها، وفتّحنا إضاءة صورة الشعر السليم. الصورتان الأوليان نغيّر لون الشعر فيهما للشرح.</p>
+        <ul>${all.map((c) => `<li dir="ltr"><a href="${c.url}" target="_blank" rel="noopener">${escapeHtml(c.by)}</a> · ${escapeHtml(c.license)}</li>`).join("")}</ul>
+      </details>`;
   }
 
   /* ==================== LAB: DIAGNOSIS ASSISTANT ==================== */
@@ -1601,118 +1722,131 @@
   }
 
   /* ==================== EXAM & CERTIFICATE ==================== */
+  /* يسحب أسئلة المحاولة: سؤال من كل وحدة، ثم 6 أسئلة سلامة و5 صور على الأقل، والجديد قبل المكرر */
+  function drawExam() {
+    const bank = CURRICULUM.examBank;
+    if (bank.filter((q) => !state.examSeen.includes(q.id)).length < 15) state.examSeen = state.examIds.slice(); // دورة جديدة، دون تكرار المحاولة الأخيرة
+    const pool = shuffledOrder(bank.length, "bank" + state.examSeed).map((i) => bank[i]);
+    pool.sort((a, b) => state.examSeen.includes(a.id) - state.examSeen.includes(b.id));
+    const out = [], add = (q) => { if (q && !out.includes(q)) out.push(q); };
+    CURRICULUM.modules.forEach((m) => add(pool.find((q) => q.moduleRef === m.id)));
+    const fill = (test, n) => pool.forEach((q) => { if (test(q) && out.filter(test).length < n) add(q); });
+    fill((q) => q.safety, 6);
+    fill((q) => q.img, 5);
+    fill(() => true, EXAM_SIZE);
+    state.examIds = shuffledOrder(out.length, "order" + state.examSeed).map((i) => out[i].id);
+    state.examSeen = [...new Set([...state.examSeen, ...state.examIds])];
+    state.examAnswers = {};
+    state.examSubmitted = false;
+    saveState();
+  }
+  const examQuestions = () => state.examIds.map((id) => CURRICULUM.examBank.find((q) => q.id === id)).filter(Boolean);
+  function examResult() {
+    const qs = examQuestions(), wrong = qs.filter((q) => state.examAnswers[q.id] !== q.correctIndex);
+    const pct = Math.floor(((qs.length - wrong.length) / qs.length) * 100), safety = wrong.filter((q) => q.safety).length;
+    return { total: qs.length, score: qs.length - wrong.length, pct, wrong, safety, passed: pct >= EXAM_PASS && !safety };
+  }
+
+  function buildCertificateHtml(practice, totalPractice) {
+    const full = practice === totalPractice, pass = state.examPass;
+    const name = (state.certificateName || "").trim() || "اسمكِ هنا";
+    return `
+      <div style="margin:2rem 0;">
+        <div class="certificate-controls">
+          <input type="text" id="cert-name-input" class="styled-input" placeholder="اكتبي اسمكِ الكامل ليظهر على الشهادة..." aria-label="الاسم على الشهادة" value="${escapeHtml(state.certificateName)}" />
+          <button type="button" class="btn btn-primary" id="cert-print-btn">طباعة الشهادة / حفظ PDF</button>
+        </div>
+        <div class="certificate-frame" id="printable-certificate">
+          <div class="cert-crest">✦ ◈ ✦</div>
+          <div class="cert-kicker">${full ? "شهادة إتمام البرنامج: نظري وتدريب ذاتي" : "شهادة إتمام الأساس النظري"}</div>
+          <h3 class="cert-title">أكاديمية علم ألوان الشعر</h3>
+          <p class="cert-body">تشهد هذه الوثيقة بأن المتعلّمة</p>
+          <div class="cert-name" id="cert-name-preview">${escapeHtml(name)}</div>
+          <p class="cert-body">أكملت <strong>${CURRICULUM.modules.length} وحدة</strong>، وأتقنت <strong>${EYE.skills.length} مهارات</strong> في تدريب العين، واجتازت الاختبار النهائي مع كل أسئلة السلامة.</p>
+          <div class="cert-meta">
+            <div><span>تاريخ الاجتياز</span><strong>${escapeHtml(new Date(pass.date).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" }))}</strong></div>
+            <div><span>نتيجة الاختبار</span><strong>${pass.pct}%</strong></div>
+            <div><span>التمارين العملية (تقييم ذاتي)</span><strong>${full ? `مكتملة، ${totalPractice} تمريناً` : `${practice} من ${totalPractice}`}</strong></div>
+          </div>
+          <p class="cert-note">تعلّم ذاتي. ليست رخصة لمزاولة المهنة، ولا تغني عن تدريب عملي بإشراف مختصة.</p>
+        </div>
+      </div>`;
+  }
+
   function renderExam() {
     const container = document.getElementById("exam-container");
     if (!container) return;
+    if (!examQuestions().length) drawExam();
 
-    const questions = CURRICULUM.finalExam;
-    const total = questions.length;
-    const answeredCount = Object.keys(state.examAnswers).length;
-    const progressPct = Math.round((answeredCount / total) * 100);
-
-    let score = 0;
-    if (state.examSubmitted) {
-      questions.forEach((q, idx) => {
-        if (state.examAnswers[idx] === q.correctIndex) score++;
-      });
-    }
-    const scorePct = state.examSubmitted ? Math.round((score / total) * 100) : 0;
-    const passed = state.examSubmitted && scorePct >= 80;
-
-    const todayStr = new Date().toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" });
-    const displayName = (state.certificateName || "").trim() || "اسمكِ هنا";
+    const questions = examQuestions(), total = questions.length;
+    const answeredCount = questions.filter((q) => typeof state.examAnswers[q.id] === "number").length;
+    const r = state.examSubmitted ? examResult() : null;
+    const practiceMod = CURRICULUM.modules.find((m) => m.practice), totalPractice = practiceMod.practice.length;
+    const practice = practiceMod.practice.filter((p) => state.practiceDone.includes(p.id)).length;
+    const mods = state.completedModules.length, totalMods = CURRICULUM.modules.length, eyes = eyeDone(), nextMod = CURRICULUM.modules.find((m) => !state.completedModules.includes(m.id));
+    const needs = [
+      [mods === totalMods, "الوحدات", `${mods} من ${totalMods}`, nextMod ? `<button type="button" class="text-link-btn" data-module-id="${nextMod.id}">أكملي الوحدة ${nextMod.number}</button>` : ""],
+      [eyes === EYE.skills.length, "تدريب العين", `${eyes} من ${EYE.skills.length} مهارات`, eyes < EYE.skills.length ? `<button type="button" class="text-link-btn" data-goto-lab="eye">افتحي التدريب</button>` : ""],
+      [!!state.examPass, "الاختبار", state.examPass ? `اجتزتِه: ${state.examPass.pct}%` : `${EXAM_PASS}% وكل أسئلة السلامة`, ""],
+      [practice === totalPractice, "التمارين العملية", `${practice} من ${totalPractice}`, practice < totalPractice ? `<button type="button" class="text-link-btn" data-module-id="${practiceMod.id}">دفتر التدريب</button>` : ""]
+    ];
+    const earned = needs.slice(0, 3).every((n) => n[0]);
+    const review = r ? CURRICULUM.modules.map((m) => [m, r.wrong.filter((q) => q.moduleRef === m.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]) : [];
 
     container.innerHTML = `
       <div class="exam-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
-          <strong>التقدّم في الاختبار: ${answeredCount} / ${total} سؤال</strong>
-          <span style="font-size:0.85rem;color:var(--text-muted);">درجة الاجتياز للشهادة: 80% (${Math.ceil(total * 0.8)} إجابات صحيحة على الأقل)</span>
-        </div>
-        <div class="exam-progress-bar">
-          <div class="exam-progress-fill" style="width:${progressPct}%;"></div>
-        </div>
+        <h3 class="gate-title">${earned ? (practice === totalPractice ? "شهادتك الكاملة جاهزة" : "شهادة الأساس النظري جاهزة") : "طريقك إلى الشهادة"}</h3>
+        <ul class="cert-gate">
+          ${needs.map(([ok, t, d, link]) => `<li class="${ok ? "ok" : ""}"><b aria-hidden="true">${ok ? "✓" : "○"}</b><div><strong>${t}</strong><span>${d}</span>${link}</div></li>`).join("")}
+        </ul>
+        <p class="tool-note">الثلاثة الأولى تعطيك شهادة الأساس النظري. ومع التمارين تصير شهادة إتمام البرنامج.</p>
+        ${earned ? buildCertificateHtml(practice, totalPractice) : ""}
 
-        ${state.examSubmitted ? `
+        <h3 class="gate-title">الاختبار النهائي</h3>
+        ${r ? `
           <div class="exam-result-card">
-            <div class="score-circle">
-              <strong>${scorePct}%</strong>
-              <span>${score} من ${total}</span>
-            </div>
-            <h3 style="font-family:var(--font-display);font-size:1.7rem;margin-bottom:0.4rem;">
-              ${passed ? "ألف مبارك! اجتزتِ اختبار علم ألوان الشعر ✦" : "تحتاجين مراجعة بسيطة، ثم حاولي مرة أخرى"}
-            </h3>
+            <div class="score-circle"><strong>${r.pct}%</strong><span>${r.score} من ${r.total}</span></div>
+            <h3 style="font-family:var(--font-display);font-size:1.7rem;margin-bottom:0.4rem;">${r.passed ? "اجتزتِ الاختبار" : "ليس بعد"}</h3>
             <p style="color:var(--text-secondary);max-width:56ch;margin:0 auto 1.1rem;">
-              ${passed
-                ? "أساسك النظري قوي: الفحص، الدرجات، التعديل، والسلامة. الخطوة التالية هي دفتر التدريب العملي في الوحدة الأخيرة."
-                : "راجعي الأسئلة المعلّمة باللون الأحمر أدناه ثم أعيدي المحاولة لتحصلي على الشهادة."}
+              ${r.passed ? "أساسك النظري قوي." + (earned ? "" : " أكملي ما بقي في القائمة أعلاه لتظهر الشهادة.") : (r.safety ? `أخطأتِ في ${r.safety === 1 ? "سؤال سلامة" : r.safety === 2 ? "سؤالي سلامة" : r.safety + " أسئلة سلامة"}. أسئلة السلامة يجب أن تكون كلها صحيحة. ` : "") + "راجعي هذه الوحدات، ثم خذي أسئلة جديدة:"}
             </p>
-            <div style="display:flex;justify-content:center;gap:0.7rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary" id="exam-retry-btn">إعادة الاختبار</button>
-              ${passed ? `<a href="#printable-certificate" class="btn btn-primary">عرض الشهادة وطباعتها ↓</a>` : ""}
-            </div>
+            ${review.length ? `<div class="exam-review">${review.map(([m, n]) => `<button type="button" class="chip-btn" data-module-id="${m.id}">الوحدة ${m.number}: ${n === 1 ? "خطأ" : n === 2 ? "خطآن" : n + " أخطاء"}</button>`).join("")}</div>` : ""}
+            <button type="button" class="btn btn-secondary" id="exam-retry-btn">اختبار جديد</button>
+          </div>` : `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
+            <strong>أجبتِ عن ${answeredCount} من ${total}</strong>
+            <span style="font-size:0.85rem;color:var(--text-muted);">للنجاح: ${Math.ceil(total * EXAM_PASS / 100)} إجابة صحيحة على الأقل، وكل أسئلة السلامة</span>
           </div>
-
-          ${passed ? `
-            <div style="margin:2rem 0;">
-              <div class="certificate-controls">
-                <input type="text" id="cert-name-input" class="styled-input" placeholder="اكتبي اسمكِ الكامل ليظهر على الشهادة..." value="${escapeHtml(state.certificateName)}" />
-                <button type="button" class="btn btn-primary" id="cert-print-btn">طباعة الشهادة / حفظ PDF</button>
-              </div>
-              <div class="certificate-frame" id="printable-certificate">
-                <div class="cert-crest">✦ ◈ ✦</div>
-                <div class="cert-kicker">L'ATELIER COLORIMÉTRIE • شهادة إتمام علمية</div>
-                <h3 class="cert-title">أكاديمية علم ألوان الشعر</h3>
-                <p class="cert-body">تشهد هذه الوثيقة التقديرية بأنّ المتعلّمة المتألّقة</p>
-                <div class="cert-name" id="cert-name-preview">${escapeHtml(displayName)}</div>
-                <p class="cert-body">
-                  قد أتمّت بنجاح المنهج العلمي المتكامل المكوّن من <strong>${CURRICULUM.modules.length} وحدة في 3 مراحل</strong>: <strong>الأساسيات العلمية والفحص، التطبيق العملي لسحب اللون والصبغ، وتصحيح الحالات المعقّدة ومتعددة المناطق (Hair Zone Mapping &amp; Color Correction)</strong>، وحقّقت في الاختبار النهائي نتيجة <strong>${scorePct}%</strong>.
-                </p>
-                <div class="cert-meta">
-                  <div><span>تاريخ الإصدار</span><strong>${escapeHtml(todayStr)}</strong></div>
-                  <div><span>التقدير</span><strong>${scorePct >= 95 ? "امتياز" : scorePct >= 88 ? "جيد جداً" : "ناجحة"}</strong></div>
-                  <div><span>نوع الشهادة</span><strong>إتمام تعلّم ذاتي</strong></div>
-                </div>
-                <p class="cert-note">هذه الوثيقة تثبت إتمام منهج نظري ذاتي، وليست رخصة لمزاولة المهنة.</p>
-              </div>
-            </div>` : ""}
-        ` : ""}
+          <div class="exam-progress-bar"><div class="exam-progress-fill" style="width:${Math.round((answeredCount / total) * 100)}%;"></div></div>`}
 
         <div>
           ${questions.map((q, qi) => {
-            const picked = state.examAnswers[qi];
-            const showFeedback = state.examSubmitted;
-            const isCorrect = picked === q.correctIndex;
+            const picked = state.examAnswers[q.id], isCorrect = picked === q.correctIndex;
             return `
               <div class="quiz-question-card">
                 <div class="quiz-question-text">${qi + 1}. ${q.question}</div>
+                ${quizImage(q)}
                 <div class="quiz-options">
-                  ${shuffledOrder(q.options.length, "exam" + state.examSeed + "-" + qi).map((oi) => {
-                    const opt = q.options[oi];
-                    let cls = "";
-                    if (showFeedback) {
-                      if (oi === q.correctIndex) cls = "correct";
-                      else if (oi === picked) cls = "wrong";
-                    } else if (oi === picked) {
-                      cls = "selected";
-                    }
-                    return `<button type="button" class="quiz-option ${cls}" data-exam-q="${qi}" data-exam-opt="${oi}" ${showFeedback ? "disabled" : ""}>${opt}</button>`;
+                  ${shuffledOrder(q.options.length, "exam" + state.examSeed + q.id).map((oi) => {
+                    const cls = r ? (oi === q.correctIndex ? "correct" : oi === picked ? "wrong" : "") : oi === picked ? "selected" : "";
+                    return `<button type="button" class="quiz-option ${cls}" data-exam-q="${q.id}" data-exam-opt="${oi}" ${r ? "disabled" : `aria-pressed="${oi === picked}"`}>${q.options[oi]}</button>`;
                   }).join("")}
                 </div>
-                ${showFeedback ? `
+                ${r ? `
                   <div class="quiz-explanation ${isCorrect ? "ok" : "err"}">
-                    <strong>${isCorrect ? "صحيح!" : "تحتاج مراجعة (الوحدة " + moduleNumber(q.moduleRef) + "):"}</strong>
+                    <strong>${isCorrect ? "صحيح." : (q.safety ? "سؤال سلامة. " : "") + "راجعي الوحدة " + moduleNumber(q.moduleRef) + "."}</strong>
                     ${q.explanation}
                   </div>` : ""}
               </div>`;
           }).join("")}
         </div>
 
-        ${!state.examSubmitted ? `
+        ${r ? "" : `
           <div style="text-align:center;margin-top:1.5rem;">
             <button type="button" class="btn btn-primary" id="exam-submit-btn" ${answeredCount < total ? "disabled" : ""}>
               ${answeredCount < total ? `أجيبي عن جميع الأسئلة أولاً (${answeredCount}/${total})` : "تصحيح الاختبار وعرض النتيجة"}
             </button>
-          </div>` : ""}
+          </div>`}
       </div>
     `;
   }
@@ -1825,20 +1959,43 @@
       return;
     }
 
-    // Toggle complete button
-    const completeBtn = t.closest("#toggle-complete-btn");
-    if (completeBtn) {
-      const id = completeBtn.dataset.modId;
-      if (state.completedModules.includes(id)) {
-        state.completedModules = state.completedModules.filter((x) => x !== id);
-      } else {
-        state.completedModules.push(id);
-      }
+    // Practice log
+    const tryBtn = t.closest("button[data-practice]");
+    if (tryBtn) {
+      const id = tryBtn.dataset.practice, wins = tryBtn.dataset.try === "1" ? (state.practiceWins[id] || 0) + 1 : 0;
+      state.practiceDone = state.practiceDone.filter((x) => x !== id);
+      state.practiceWins[id] = wins;
+      if (wins >= 2) { state.practiceDone.push(id); delete state.practiceWins[id]; }
       saveState();
-      renderSidebar();
       renderLesson();
+      const again = document.querySelector(`button[data-practice="${id}"]`);
+      if (again) again.focus({ preventScroll: true });
       return;
     }
+
+    // Eye trainer
+    const eyeSkill = t.closest("[data-eye-skill]");
+    if (eyeSkill) { state.eyeSkill = eyeSkill.dataset.eyeSkill; saveState(); renderEye(); return; }
+    const eyeOpt = t.closest("[data-eye-opt]");
+    if (eyeOpt && eyePicked === null) {
+      eyePicked = Number(eyeOpt.dataset.eyeOpt);
+      const rec = eyeRec(eyeQ.skill), log = [...rec.log, eyeQ.options[eyePicked].ok ? 1 : 0].slice(-EYE.window);
+      state.eye[eyeQ.skill] = { log, ok: rec.ok || (log.length === EYE.window && log.filter(Boolean).length >= EYE.pass) };
+      saveState();
+      renderEye();
+      const next = document.querySelector("[data-eye-next]");
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if (t.closest("[data-eye-next]")) {
+      newEyeQuestion();
+      renderEye();
+      document.getElementById("eye-ask").focus({ preventScroll: true });
+      document.querySelector(".eye-photo").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if (t.closest("[data-eye-ruler]")) { eyeRuler = !eyeRuler; renderEye(); document.querySelector("[data-eye-ruler]").focus({ preventScroll: true }); return; }
 
     // Quick go-to view / lab
     const gotoViewBtn = t.closest("[data-goto-view]");
@@ -1908,13 +2065,24 @@
       return;
     }
 
-    // Module checkpoint quiz option
+    // Module checkpoint
+    const cpRetry = t.closest("[data-cp-retry]");
+    if (cpRetry) {
+      const id = cpRetry.dataset.cpRetry;
+      state.checkpointAnswers[id] = {};
+      state.checkpointSeed[id] = (state.checkpointSeed[id] || 0) + 1;
+      saveState();
+      renderLesson();
+      document.querySelector(".checkpoint-box").scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     const cpOpt = t.closest("[data-cp-mod]");
     if (cpOpt) {
       const modId = cpOpt.dataset.cpMod;
       const qi = Number(cpOpt.dataset.cpQ);
       const oi = Number(cpOpt.dataset.cpOpt);
       if (!state.checkpointAnswers[modId]) state.checkpointAnswers[modId] = {};
+      if (typeof state.checkpointAnswers[modId][qi] === "number") return; // أول إجابة هي المحسوبة
       state.checkpointAnswers[modId][qi] = oi;
 
       const mod = CURRICULUM.modules.find((m) => m.id === modId);
@@ -1997,26 +2165,27 @@
     // Exam interactions
     const examOpt = t.closest("[data-exam-q]");
     if (examOpt && !state.examSubmitted) {
-      const qi = Number(examOpt.dataset.examQ);
-      const oi = Number(examOpt.dataset.examOpt);
-      state.examAnswers[qi] = oi;
+      const qid = examOpt.dataset.examQ, oi = examOpt.dataset.examOpt;
+      state.examAnswers[qid] = Number(oi);
       saveState();
       renderExam();
+      document.querySelector(`[data-exam-q="${qid}"][data-exam-opt="${oi}"]`).focus({ preventScroll: true });
       return;
     }
     if (t.closest("#exam-submit-btn")) {
       state.examSubmitted = true;
+      const r = examResult();
+      if (r.passed && (!state.examPass || r.pct > state.examPass.pct)) state.examPass = { pct: r.pct, date: new Date().toISOString() };
       saveState();
       renderExam();
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     if (t.closest("#exam-retry-btn")) {
-      state.examAnswers = {};
-      state.examSubmitted = false;
       state.examSeed = (state.examSeed || 1) + 1;
-      saveState();
+      drawExam();
       renderExam();
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     if (t.closest("#cert-print-btn")) {
@@ -2069,14 +2238,7 @@
 
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.dataset.practice) {
-      const id = t.dataset.practice;
-      state.practiceDone = t.checked ? [...state.practiceDone.filter((x) => x !== id), id] : state.practiceDone.filter((x) => x !== id);
-      saveState();
-      renderLesson();
-      const again = document.querySelector(`[data-practice="${id}"]`);
-      if (again) again.focus({ preventScroll: true });
-    } else if (t.dataset.dx) {
+    if (t.dataset.dx) {
       state.dx[t.dataset.dx] = t.value;
       saveState();
       renderDiagnosis();
@@ -2152,7 +2314,7 @@
 
   /* ==================== BOOTSTRAP ==================== */
   document.querySelectorAll("[data-count]").forEach((el) => {
-    const n = { modules: CURRICULUM.modules.length, figures: VIS.ids.length, tools: document.querySelectorAll(".subtab-btn").length, cases: CURRICULUM.clinicCases.length, questions: CURRICULUM.finalExam.length }[el.dataset.count];
+    const n = { modules: CURRICULUM.modules.length, figures: VIS.ids.length, tools: document.querySelectorAll(".subtab-btn").length, cases: CURRICULUM.clinicCases.length, questions: EXAM_SIZE }[el.dataset.count];
     if (n) el.textContent = n;
   });
   // رموز الانعكاس مثل .1 و .21 تنقلب داخل النص العربي إلى "1."؛ علامة اتجاه غير مرئية (LRM) تثبّتها
