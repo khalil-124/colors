@@ -2456,7 +2456,7 @@
     const walker = document.createTreeWalker(mainEl, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const n = walker.currentNode;
-      const fixed = n.data.replace(/(^|[^\d\w.\u200E])(\.\d{1,2})(?!\d)/g, "$1\u200E$2").replace(/(^|[^\d.\u200E])(\d{1,2} Vol\b)/g, "$1\u200E$2");
+      const fixed = n.data.replace(/(^|[^\d\w.\u200E])(\.\d{1,2})(?!\d)/g, "$1\u200E$2").replace(/(^|[^\d.\u200E])(\d{1,2}(?:\.\d)? Vol\b)/g, "$1\u200E$2");
       if (fixed !== n.data) n.data = fixed;
     }
   }

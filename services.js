@@ -17,6 +17,7 @@
   const plain = (s) => String(s).replace(/<[^>]+>/g, "");
   const nf = (n) => String(Math.round(n * 10) / 10);
   const byId = (id) => D.list.find((s) => s.id === id);
+  const MAIN = D.list.filter((s) => !s.case), CASE = () => window.CASE_UI; // خطط الحالة الحقيقية تظهر في صفحتها فقط
   const stepsDone = (id) => (state.svc.done[id] || []).length;
 
   /* ---------- الكميات ---------- */
@@ -60,11 +61,12 @@
         </ol>
         <p>الفهم شيء، واليد شيء آخر: جرّبي كل خدمة على رأس تدريب بشعر طبيعي قبل أي شخص.</p>
       </div>
+      ${CASE().banner()}
       ${[1, 2, 3].map((l) => `
         <section class="svc-level">
           <h3>${LEVELS[l][1]} <span class="tag ${l === 3 ? "tag-mastery" : l === 2 ? "tag-plum" : "tag-gold"}">${LEVELS[l][0]}</span></h3>
           <p>${LEVELS[l][2]}</p>
-          <div class="svc-grid">${D.list.filter((s) => s.level === l).map(card).join("")}</div>
+          <div class="svc-grid">${MAIN.filter((s) => s.level === l).map(card).join("")}</div>
         </section>`).join("")}`;
   }
 
@@ -103,7 +105,7 @@
         <div class="service-mix">
           <h4>${m.name}</h4>
           <ul>${m.items.map(([n, share]) => `<li><span>${n}</span><b>${nf(v["c" + i] * share)} غ</b></li>`).join("")}<li><span>${m.dev}</span><b>${v["d" + i]} غ</b></li></ul>
-          <p><strong>النسبة <bdi dir="ltr">1:${m.ratio}</bdi>.</strong> ${m.ratio === 1 ? "وزن الأوكسجين مثل وزن الصبغة." : `وزن الأوكسجين ضعف وزن ${m.kind === "bleach" ? "البودرة" : "الصبغة"}.`} المجموع ${v["t" + i]} غ.${v["t" + i] > 150 ? ` اخلطيها على ${Math.ceil(v["t" + i] / 150)} دفعات.` : ""}</p>
+          <p><strong>النسبة <bdi dir="ltr">1:${m.ratio}</bdi>.</strong> ${{ 1: "وزن الأوكسجين مثل وزن", 1.5: "وزن الأوكسجين مرة ونصف وزن", 2: "وزن الأوكسجين ضعف وزن", 3: "وزن الأوكسجين ثلاثة أضعاف وزن" }[m.ratio]} ${m.kind === "bleach" ? "البودرة" : "الصبغة"}. المجموع ${v["t" + i]} غ.${v["t" + i] > 150 ? ` اخلطيها على ${v["t" + i] > 300 ? Math.ceil(v["t" + i] / 150) + " دفعات" : "دفعتين"}.` : ""}</p>
           <p><strong>لماذا؟</strong> ${m.why}</p>
           <p>${m.note}</p>
         </div>`).join("")}</div>
@@ -114,14 +116,16 @@
     const done = (state.svc.done[s.id] || []).includes(i), pics = x.p.map((p) => fill(p, v));
     return `
       <li class="svc-step ${done ? "done" : ""}" id="svc-step-${i}">
-        <div class="svc-step-head"><b>${i + 1}</b><h4>${x.t}</h4><span>الدقيقة <bdi>${x.m}</bdi></span></div>
+        <div class="svc-step-head"><b>${i + 1}</b><h4>${x.t}</h4><span>${x.s ? `الجلسة ${x.s}، ` : ""}الدقيقة <bdi>${x.m}</bdi></span></div>
         <div class="svc-step-body n${pics.length}">
           <div class="svc-pics">${pics.map((p) => { const [spec, cap] = p.split("|"); return figure(spec, cap || ART.caption(spec) || x.t); }).join("")}</div>
           <div class="svc-text">
             <ol class="svc-do">${x.d.map((t) => `<li>${fill(t, v)}</li>`).join("")}</ol>
             <p class="svc-why"><b>لماذا؟</b> ${x.w}</p>
+            ${x.sci ? `<p class="svc-sci"><b>ماذا يحدث داخل الشعرة؟</b> ${x.sci}</p>` : ""}
             <p class="svc-ok"><b>الصح:</b> ${x.ok}</p>
             <p class="svc-no"><b>خطأ شائع:</b> ${x.no}</p>
+            ${x.iff ? `<dl class="svc-iff">${x.iff.map(([q, a]) => `<div><dt>${q}</dt><dd>${a}</dd></div>`).join("")}</dl>` : ""}
             <div class="svc-act">
               ${x.timer ? `<button type="button" class="btn btn-secondary btn-sm" data-svc-timer="${x.timer}" data-label="${esc(x.t)}">⏱ شغّلي ${x.timer} ${x.timer > 10 ? "دقيقة" : "دقائق"}</button>` : ""}
               <button type="button" class="btn ${done ? "btn-primary" : "btn-secondary"} btn-sm" data-svc-done="${i}" aria-pressed="${done}">${done ? "✓ تمت" : "أنهيت هذه الخطوة"}</button>
@@ -142,17 +146,16 @@
       <p class="svc-verdict ${left ? "" : "ok"}" aria-live="polite">${left ? `بقي ${left === 1 ? "سطر واحد" : left === 2 ? "سطران" : left + (left > 10 ? " سطراً" : " أسطر")}. إذا كان جواب واحد منها «لا»، فلا نبدأ اليوم.` : "كل الشروط صحيحة. يمكنك البدء."}</p>`;
   }
 
-  function renderPage(s) {
-    const v = amounts(s), idx = D.list.indexOf(s), nx = D.list[idx + 1];
+  // محتوى الخدمة كله بلا الإطار: تستعمله صفحة الخدمة وصفحة الحالة
+  function serviceHtml(s) {
+    const v = amounts(s);
     const part = (id, n, title, body) => `<section class="svc-part" id="svc-${id}"><h3><b>${n}</b>${title}</h3>${body}</section>`;
     const parts = [["ready", "قبل أن تبدئي"], ["tools", "الأدوات"], ["mix", "الخلطة"], ["steps", "الخطوات"], ["stop", "توقفي إذا"], ["fix", "أخطاء وحلول"], ["after", "بعد الخدمة"]];
-    root.innerHTML = `
-      <article class="svc-page">
-        <div class="svc-bar"><button type="button" class="btn btn-secondary btn-sm" data-svc-open="">→ كل الخدمات</button><button type="button" class="btn btn-secondary btn-sm" data-svc-print>طباعة الخدمة</button></div>
+    return `
         <header class="svc-head">
           <div>
-            <div class="lesson-badges"><span class="tag ${s.level === 3 ? "tag-mastery" : s.level === 2 ? "tag-plum" : "tag-gold"}">خدمة ${LEVELS[s.level][0]}</span><span class="tag tag-neutral">⏱ ${s.time}</span><span class="tag tag-neutral">${s.tag}</span></div>
-            <h2 tabindex="-1" id="svc-title">${s.title}</h2>
+            <div class="lesson-badges"><span class="tag ${s.level === 3 ? "tag-mastery" : s.level === 2 ? "tag-plum" : "tag-gold"}">${s.case ? "خطة" : "خدمة"} ${LEVELS[s.level][0]}</span><span class="tag tag-neutral">⏱ ${s.time}</span><span class="tag tag-neutral">${s.tag}</span></div>
+            <h2 ${s.case ? "" : `tabindex="-1" id="svc-title"`}>${s.title}</h2>
             <p class="svc-what">${s.what}</p>
             <div class="svc-fit">
               <div class="yes"><h4>تناسبك إذا</h4><ul>${s.yes.map((t) => `<li>${t}</li>`).join("")}</ul></div>
@@ -213,6 +216,14 @@
           ${s.quiz.map(([q, a]) => `<details class="try-it"><summary><b>سؤال</b>${q}</summary><p>${a}</p></details>`).join("")}`)}
 
         <details class="sources-box"><summary>مصادر هذه الخدمة (${s.src.length})</summary><ul>${s.src.map((k) => `<li><a href="${SRC[k].url}" target="_blank" rel="noopener noreferrer" dir="auto">${esc(SRC[k].label)}</a><span>${esc(SRC[k].note)}</span></li>`).join("")}</ul><p class="tool-note">النسب والأوقات من نشرات الشركات المذكورة، والأوزان أمثلة للتعلّم. ألوان النتائج صورة شعر حقيقية لوّناها للشرح، وليست تجربة على شعر حقيقي.</p></details>
+`;
+  }
+  function renderPage(s) {
+    const nx = MAIN[MAIN.indexOf(s) + 1];
+    root.innerHTML = `
+      <article class="svc-page">
+        <div class="svc-bar"><button type="button" class="btn btn-secondary btn-sm" data-svc-open="">→ كل الخدمات</button><button type="button" class="btn btn-secondary btn-sm" data-svc-print>طباعة الخدمة</button></div>
+        ${serviceHtml(s)}
         <div class="lesson-nav-footer"><button type="button" class="btn btn-secondary" data-svc-open="">→ كل الخدمات</button>${nx ? `<button type="button" class="btn btn-primary" data-svc-open="${nx.id}">الخدمة التالية: ${nx.title} ←</button>` : ""}</div>
       </article>`;
   }
@@ -250,19 +261,21 @@
   }
 
   /* ==================== الربط ==================== */
-  const current = () => byId(state.svc.id);
+  const isCase = () => state.svc.id === "case";
+  const current = () => (isCase() ? CASE().route(state) : byId(state.svc.id));
   const put = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
-  function refreshAmounts(s) { put("svc-mix-box", mixHtml(s)); put("svc-steps-box", stepsHtml(s)); put("svc-card-text", fill(s.card, amounts(s))); }
+  function refreshAmounts(s) { put("svc-mix-box", mixHtml(s)); put("svc-steps-box", stepsHtml(s)); put("svc-card-text", fill(s.card, amounts(s))); if (isCase()) CASE().refresh(state); }
 
   function render() {
     root = document.getElementById("services-container");
     if (!root) return;
     const s = current();
     document.getElementById("services-intro").hidden = !!s;
-    if (s) renderPage(s); else renderList();
+    if (isCase()) CASE().render(root, state); else if (s) renderPage(s); else renderList();
   }
   function open(id) {
-    state.svc.id = byId(id) ? id : null;
+    if (id === "case" && !state.svc.caseSeen) Object.assign(state.svc, { caseSeen: true, len: "long", den: "thick" }); // طول الحالة وكثافتها، مرة واحدة
+    state.svc.id = id === "case" || byId(id) ? id : null;
     save(); render();
     window.scrollTo({ top: 0, behavior: "instant" });
     const h = document.getElementById("svc-title");
@@ -278,6 +291,7 @@
     if (g("[data-svc-plus]")) { const left = Math.max(0, state.svc.timer.end - Date.now()) / 60000; startTimer(left + 5, state.svc.timer.label); return true; }
     const s = current();
     if (!s || !g(".svc-page")) return false;
+    if (isCase() && CASE().click(t, state, save)) return true;
     if ((el = g("[data-svc-jump]"))) { document.getElementById(el.dataset.svcJump).scrollIntoView({ block: "start", behavior: "smooth" }); return true; }
     if ((el = g("[data-svc-set]"))) {
       const [k, val] = el.dataset.svcSet.split(":"), sel = `[data-svc-set="${el.dataset.svcSet}"]`;
@@ -297,7 +311,7 @@
       return true;
     }
     if (g("[data-svc-reset]")) { state.svc.done[s.id] = []; state.svc.ready[s.id] = []; save(); put("svc-ready-box", readyHtml(s)); put("svc-progress-box", progressHtml(s)); put("svc-steps-box", stepsHtml(s)); return true; }
-    if (g("[data-svc-print]")) { VIS.paintAll(root).then(() => window.print()); return true; }
+    if ((el = g("[data-svc-print]"))) { root.classList.toggle("plan-only", el.dataset.svcPrint === "plan"); VIS.paintAll(root).then(() => window.print()); return true; }
     return false;
   }
   function change(t) {
@@ -312,13 +326,22 @@
   function init(st, saveFn) {
     save = saveFn; state = st;
     const x = st.svc || {}, has = (list, k, d) => (list.some((o) => o[0] === k) ? k : d), obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
-    st.svc = { ...DEFAULT, id: byId(x.id) ? x.id : null, len: has(LEN, x.len, "mid"), den: has(DEN, x.den, "mid"), done: { ...obj(x.done) }, ready: { ...obj(x.ready) }, timer: x.timer && Date.now() - x.timer.end < 3600000 ? x.timer : null };
+    st.svc = { ...DEFAULT, caseSeen: !!x.caseSeen, id: x.id === "case" || (byId(x.id) && !byId(x.id).case) ? x.id : null, len: has(LEN, x.len, "mid"), den: has(DEN, x.den, "mid"), done: { ...obj(x.done) }, ready: { ...obj(x.ready) }, timer: x.timer && Date.now() - x.timer.end < 3600000 ? x.timer : null };
+    CASE().setup(st.svc, x);
     D.list.forEach((s) => { if (st.svc.done[s.id]) st.svc.done[s.id] = st.svc.done[s.id].filter((i) => i < s.steps.length); });
     document.body.insertAdjacentHTML("beforeend", ART.defs);
     drawTimer();
-    window.addEventListener("beforeprint", () => { if (state.activeView === "services" && root) VIS.paintAll(root); });
+    // للطباعة: ارسمي كل الصور، وافتحي أسطر «ماذا لو؟» ثم أعيديها كما كانت
+    let opened = [];
+    window.addEventListener("beforeprint", () => {
+      if (state.activeView !== "services" || !root) return;
+      VIS.paintAll(root);
+      opened = [...root.querySelectorAll(".case-iff details:not([open])")];
+      opened.forEach((d) => { d.open = true; });
+    });
+    window.addEventListener("afterprint", () => { opened.forEach((d) => { d.open = false; }); opened = []; if (root) root.classList.remove("plan-only"); });
   }
   // بطاقات صغيرة للدرس وللصفحات الأخرى
-  const cards = () => `<div class="svc-grid">${D.list.map(card).join("")}</div>`;
-  window.SERVICES_UI = { init, render, click, change, cards, amounts, fill, count: D.list.length, plain };
+  const cards = () => `<div class="svc-grid">${MAIN.map(card).join("")}</div>`;
+  window.SERVICES_UI = { init, render, click, change, cards, amounts, fill, count: MAIN.length, plain, serviceHtml, figure, pic };
 })();
