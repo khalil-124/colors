@@ -232,10 +232,9 @@
   }
   const figText = (id) => (window.VISUALS ? window.VISUALS.figure(id).replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<p class="fig-source">[\s\S]*?<\/p>/g, "").replace(/<[^>]*>/g, " ، ") : "");
   const sectionText = (s) => {
-    const c = s.callout || {}, tb = s.table || { headers: [], rows: [] }, v = s.service || {};
+    const c = s.callout || {}, tb = s.table || { headers: [], rows: [] };
     const tries = [s.tryIt, ...(s.cases || [])].filter(Boolean).flatMap((x) => [x.q, x.a]);
-    const service = [v.story, ...(v.mix || []).flat(), v.mixNote, ...(v.steps || []).flat(), v.extra, ...(v.stops || []), v.card];
-    return [s.heading, ...(s.paragraphs || []), ...(s.bullets || []), ...tb.headers, ...tb.rows.map((r) => r.join(" ، ")), c.title, c.text, ...(s.figures || []).map(figText), ...tries, ...service].filter(Boolean).join(" ، ").replace(/<[^>]*>/g, "");
+    return [s.heading, ...(s.paragraphs || []), ...(s.bullets || []), ...tb.headers, ...tb.rows.map((r) => r.join(" ، ")), c.title, c.text, ...(s.figures || []).map(figText), ...tries].filter(Boolean).join(" ، ").replace(/<[^>]*>/g, "");
   };
   DATA.modules.forEach((m) => {
     m.sections.forEach((s, si) => {

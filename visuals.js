@@ -459,12 +459,12 @@
     if (type === "head" && P && name !== "moneypiece") photoHead(ctx, { colorAt: TECH[name], seed: "h-" + name });
     else if (type === "head") drawHead(ctx, c.width, c.height, { colorAt: TECH[name], view: name === "moneypiece" ? "front" : "back", seed: "h-" + name });
     else if (type === "look") {
-      // look:جذر.منتصف.طرف.لون الشيب.نسبة الشيب.تلف.حزام
+      // look:جذر.منتصف.طرف.لون الشيب.نسبة الشيب.تلف.حزام.الشيب عند الجذور فقط(1)
       const q = name.split("."), A = hex(q[0]), B = hex(q[1]), C = hex(q[2]), G = hex(q[3]), gp = Number(q[4]) / 100, band = q[6] ? hex(q[6]) : null;
       const light = (c, r) => mix(mix(c, [0, 0, 0], 0.07), mix(c, [255, 255, 255], 0.1), r);
       (P ? (x, w, h, o) => photoHead(x, o) : drawHead)(ctx, c.width, c.height, {
         seed: "look", broken: q[5] === "1",
-        colorAt: (t, s, r) => (r < gp ? light(G, r / gp) : light(mix(mix(A, band ? mix(band, B, smooth(0.27, 0.33, t + 0.04 * r)) : B, smooth(0.13, 0.2, t + 0.04 * r)), C, smooth(0.6, 0.88, t)), r))
+        colorAt: (t, s, r) => (r < gp && (q[7] !== "1" || t + 0.04 * r < 0.17) ? light(G, r / gp) : light(mix(mix(A, band ? mix(band, B, smooth(0.27, 0.33, t + 0.04 * r)) : B, smooth(0.13, 0.2, t + 0.04 * r)), C, smooth(0.6, 0.88, t)), r))
       });
       // لا نحتفظ بأكثر من 40 نتيجة من المختبر في الذاكرة
       const old = Object.keys(cache).filter((k) => k.startsWith("look:"));
@@ -515,6 +515,13 @@
       else if (e.dataset.gen && cache[e.dataset.gen]) paint(e);
       else io.observe(e);
     });
+  }
+
+  // للطباعة: كل الصور الآن، حتى التي لم تظهر على الشاشة
+  function paintAll(root) {
+    hydrate(root);
+    const list = [...root.querySelectorAll("img[data-gen]:not([src])")];
+    return ready.then(() => { isReady = true; list.forEach(paint); return Promise.all(list.map((e) => e.decode().catch(() => {}))); });
   }
 
   /* ==================== 2) رسومات SVG ==================== */
@@ -1238,5 +1245,5 @@
     return `<figure class="fig${f.wide && f.cls ? " " + f.cls : ""}" id="fig-${id}"><figcaption>${f.title}</figcaption>${body}${f.note ? `<p class="fig-note">${f.note}</p>` : ""}${sourceLine(body)}</figure>`;
   }
 
-  window.VISUALS = { photos: PHOTOS, colors: { LV, UT }, figure, hydrate, generate, ids: Object.keys(FIGS), meta: FIGS, categories: TITLES_CAT };
+  window.VISUALS = { draw: { headSide }, photos: PHOTOS, colors: { LV, UT }, figure, hydrate, paintAll, generate, ids: Object.keys(FIGS), meta: FIGS, categories: TITLES_CAT };
 })();

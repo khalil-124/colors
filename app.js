@@ -83,6 +83,7 @@
   };
 
   let state = loadState();
+  window.SERVICES_UI.init(state, saveState);
   // من أجابت قبل إضافة المراجعة: أسئلتها تدخل المراجعة اليوم
   Object.entries(state.checkpointAnswers).forEach(([id, ans]) => Object.entries(ans).forEach(([i, pick]) => {
     const mod = CURRICULUM.modules.find((m) => m.id === id), q = mod && mod.checkpoint[i];
@@ -95,7 +96,7 @@
       if (!raw) return structuredCloneSafe(defaultState);
       const parsed = JSON.parse(raw);
       const validLabTabs = ["whatif", "eye", "diagnosis", "quantity", "multizone", "simulator", "levels", "wheel", "decoder"];
-      const validViews = ["curriculum", "gallery", "lab", "clinic", "review", "exam"];
+      const validViews = ["curriculum", "services", "gallery", "lab", "clinic", "review", "exam"];
       const sameTests = parsed.testVersion === TEST_VERSION; // تغيّرت الأسئلة: الإجابات القديمة لا تنطبق
       const moduleIds = CURRICULUM.modules.map((m) => m.id);
       const labTab = validLabTabs.includes(parsed.activeLabTab) ? parsed.activeLabTab : defaultState.activeLabTab;
@@ -190,6 +191,8 @@
       setActiveLabTab(state.activeLabTab);
     } else if (viewName === "clinic") {
       renderClinic();
+    } else if (viewName === "services") {
+      window.SERVICES_UI.render();
     } else if (viewName === "gallery") {
       renderGallery();
     } else if (viewName === "review") {
@@ -546,7 +549,7 @@
         html += `<ul class="lesson-bullets">${sec.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>`;
       }
       if (Array.isArray(sec.figures)) html += sec.figures.map((id) => VIS.figure(id)).join("");
-      if (sec.service) html += buildServiceHtml(sec.service);
+      if (sec.servicesGrid) html += window.SERVICES_UI.cards();
       if (sec.table) {
         html += `
           <div class="table-wrap">
@@ -702,33 +705,6 @@
 
   const quizImage = (q) => (q.img ? `<div class="quiz-img fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير صورة السؤال"><img data-gen="${q.img}" alt="صورة شعر للسؤال"></div>` : "");
   const lookCard = (spec, title, sub) => `<figure class="look-card"><div class="fig-art" data-zoom tabindex="0" role="button" aria-label="تكبير: ${escapeHtml(title)}"><img data-gen="${spec}" alt="${escapeHtml(title + ": " + sub)}"></div><figcaption><strong>${escapeHtml(title)}</strong><span>${escapeHtml(sub)}</span></figcaption></figure>`;
-
-  /* خدمة كاملة: القصة، والخلطة، والخطوات بالدقائق، وعلامات التوقف */
-  function buildServiceHtml(v) {
-    return `
-      <div class="service">
-        <div class="service-top">
-          <div class="look-row is-two">${lookCard(v.before[0], "قبل", v.before[1])}${lookCard(v.after[0], "الهدف", v.after[1])}</div>
-          <div>
-            <p>${v.story}</p>
-            <dl class="service-facts"><div><dt>المستوى</dt><dd>${v.level}</dd></div><div><dt>الوقت</dt><dd>${v.time}</dd></div><div><dt>تدرّبي قبلها على</dt><dd>${v.need} <button type="button" class="text-link-btn" data-module-id="mod-practice">دفتر التدريب</button></dd></div></dl>
-            <div class="service-mix">
-              <h4>الخلطة</h4>
-              <ul>${v.mix.map(([n, w]) => `<li><span>${n}</span><b>${w}</b></li>`).join("")}</ul>
-              <p><strong>النسبة ${v.ratio}.</strong> ${v.mixNote}</p>
-            </div>
-          </div>
-        </div>
-        <h4>الخطوات</h4>
-        <ol class="service-steps">
-          ${v.steps.map(([min, act, ok]) => `<li><b class="service-min">${/^\d/.test(min) ? "د " : ""}<span>${min}</span></b><div><p>${act}</p><p class="service-ok">${ok}</p></div></li>`).join("")}
-        </ol>
-        <p class="tool-note">«د» هي الدقيقة من بداية الجلسة، لمن تعمل بهدوء. تحت كل خطوة علامة العمل الصحيح.</p>
-        ${v.extra ? `<div class="callout info"><div>${v.extra}</div></div>` : ""}
-        <div class="callout danger"><span class="callout-title">توقفي إذا</span><ul class="service-stops">${v.stops.map((x) => `<li>${x}</li>`).join("")}</ul></div>
-        <div class="service-card"><strong>مثال لما تكتبينه في البطاقة</strong><p>${v.card}</p></div>
-      </div>`;
-  }
 
   /* ==================== TERMS: تُشرح عند أول ظهور ثم يُذكَّر بها ==================== */
   const termThumb = (t) => (t.img ? `<img data-gen="${t.img}" alt="">` : `<span class="term-letter" aria-hidden="true">${escapeHtml(t.ar.replace(/^ال/, "").charAt(0))}</span>`);
@@ -1131,14 +1107,14 @@
   let zoomOpener = null;
   function openZoom(el) {
     const dlg = document.getElementById("zoom-dialog");
-    const art = el.querySelector("svg, img, .pair");
+    const art = el.querySelector(".sc, .pair") || el.querySelector("svg, img");
     if (!dlg || !dlg.showModal || !art) return;
     const panel = el.closest(".fig-panel");
     const fig = el.closest(".fig");
     const cap = panel ? panel.querySelector("strong") : fig && fig.querySelector("figcaption");
     const sub = panel && panel.querySelector("span");
     dlg.querySelector(".zoom-art").replaceChildren(art.cloneNode(true));
-    dlg.querySelector(".zoom-title").textContent = cap ? cap.textContent : "";
+    dlg.querySelector(".zoom-title").textContent = el.dataset.title || (cap ? cap.textContent : "");
     dlg.querySelector(".zoom-sub").textContent = sub ? sub.textContent : "";
     zoomOpener = el;
     dlg.showModal();
@@ -1993,6 +1969,9 @@
     if (t.closest("[data-term-close]")) { closeTerm(true); return; }
     if (!t.closest("#term-pop")) closeTerm(false);
 
+    // Services
+    if (window.SERVICES_UI.click(t, setActiveView)) return;
+
     // What-if lab
     const wiPreset = t.closest("[data-wi-preset]");
     if (wiPreset || t.closest("[data-wi-next]")) {
@@ -2051,8 +2030,8 @@
       if (reader) reader.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (t.closest("#hero-gallery-btn")) {
-      setActiveView("gallery");
+    if (t.closest("#hero-services-btn")) {
+      setActiveView("services");
       return;
     }
     if (t.closest("#hero-lab-btn")) {
@@ -2391,6 +2370,7 @@
 
   document.addEventListener("change", (e) => {
     const t = e.target;
+    if (window.SERVICES_UI.change(t)) return;
     if (t.dataset.dx) {
       state.dx[t.dataset.dx] = t.value;
       saveState();
@@ -2467,7 +2447,7 @@
 
   /* ==================== BOOTSTRAP ==================== */
   document.querySelectorAll("[data-count]").forEach((el) => {
-    const n = { modules: CURRICULUM.modules.length, figures: VIS.ids.length, tools: document.querySelectorAll(".subtab-btn").length, cases: CURRICULUM.clinicCases.length, questions: EXAM_SIZE }[el.dataset.count];
+    const n = { modules: CURRICULUM.modules.length, figures: VIS.ids.length, tools: document.querySelectorAll(".subtab-btn").length, cases: CURRICULUM.clinicCases.length, services: window.SERVICES_UI.count, questions: EXAM_SIZE }[el.dataset.count];
     if (n) el.textContent = n;
   });
   // رموز الانعكاس مثل .1 و .21 تنقلب داخل النص العربي إلى "1."؛ علامة اتجاه غير مرئية (LRM) تثبّتها
@@ -2476,7 +2456,7 @@
     const walker = document.createTreeWalker(mainEl, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const n = walker.currentNode;
-      const fixed = n.data.replace(/(^|[^\d\w.\u200E])(\.\d{1,2})(?!\d)/g, "$1\u200E$2");
+      const fixed = n.data.replace(/(^|[^\d\w.\u200E])(\.\d{1,2})(?!\d)/g, "$1\u200E$2").replace(/(^|[^\d.\u200E])(\d{1,2} Vol\b)/g, "$1\u200E$2");
       if (fixed !== n.data) n.data = fixed;
     }
   }

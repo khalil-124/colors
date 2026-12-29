@@ -37,6 +37,10 @@
           <span class="nav-icon" aria-hidden="true">✦</span>
           <span>المنهج</span>
         </button>
+        <button class="nav-pill" data-view="services" type="button">
+          <span class="nav-icon" aria-hidden="true">✂</span>
+          <span>الخدمات</span>
+        </button>
         <button class="nav-pill" data-view="gallery" type="button">
           <span class="nav-icon" aria-hidden="true">❀</span>
           <span>الدليل المصوّر</span>
@@ -85,7 +89,7 @@
           </p>
           <div class="hero-actions">
             <button class="btn btn-primary" id="hero-start-btn" type="button">ابدئي من الصفر ←</button>
-            <button class="btn btn-secondary" id="hero-gallery-btn" type="button">تصفّحي الدليل المصوّر</button>
+            <button class="btn btn-secondary" id="hero-services-btn" type="button">خدمات عملية بالصور</button>
             <button class="btn btn-secondary" id="hero-lab-btn" type="button">المختبر التفاعلي</button>
           </div>
           <div class="hero-stats">
@@ -100,8 +104,8 @@
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
-              <strong><span data-count="tools">9</span> أدوات</strong>
-              <span>منها «شو بصير لو؟»</span>
+              <strong><span data-count="services">10</span> خدمات</strong>
+              <span>خطوة بخطوة، بالصور والغرامات</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
@@ -162,7 +166,7 @@
             <div class="sidebar-section">
               <div class="phase-label">
                 <span class="phase-badge app">المرحلة 2</span>
-                <span>التطبيق، وخمس خدمات كاملة</span>
+                <span>التطبيق والخدمات العملية</span>
               </div>
               <ul class="module-list" id="module-list-app"></ul>
             </div>
@@ -183,6 +187,17 @@
     </section>
 
     <!-- ==================== VIEW: ILLUSTRATED GUIDE ==================== -->
+    <section id="view-services" class="view" aria-labelledby="services-heading">
+      <div class="section-header-card" id="services-intro">
+        <div>
+          <span class="eyebrow">من تجهيز الطاولة إلى التجفيف</span>
+          <h2 id="services-heading" class="section-title">الخدمات العملية</h2>
+          <p class="section-subtitle">عشر خدمات، كل واحدة كاملة وحدها: ماذا تجهّزين، وكم غراماً تخلطين، وماذا تفعلين في كل خطوة، وكيف تعرفين أنها صحيحة.</p>
+        </div>
+      </div>
+      <div id="services-container"></div>
+    </section>
+
     <section id="view-gallery" class="view" aria-labelledby="gallery-heading">
       <div class="section-header-card">
         <div>
@@ -316,6 +331,9 @@
   <script src="lab-tools.js"></script>
   <script src="lab-whatif.js"></script>
   <script src="eye-trainer.js"></script>
+  <script src="services-data.js"></script>
+  <script src="services-art.js"></script>
+  <script src="services.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
